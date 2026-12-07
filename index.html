@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=block">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@800;900&display=block">
 <!--
-  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 36.
+  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 37.
 
   Parameter URL (opsional, gabungkan dengan &):
     (ukuran)    overlay otomatis menyesuaikan ukuran Browser Source (rasio 1122:534).
@@ -699,7 +699,7 @@
   }
 
   // ---------- Background per karakter ----------
-  // Cara pakai: di layar Character Select (kursor di "?"), tahan START 1 detik (hold= di URL untuk mengubah, ms),
+  // Cara pakai: Character Select (kursor di "?") = tahan START 1 detik; Quick Select = tahan SELECT 1 detik (hold= di URL untuk mengubah, ms),
   // gerakkan kursor seperti di game, lalu tekan tombol 1/2/3/4 untuk memilih.
   // Tekan START sekali lagi untuk batal. Pilihan disimpan dan dipakai lagi setelah refresh.
   // Gambar dari situs resmi TEKKEN 8 (Bandai Namco Entertainment Europe).
@@ -765,16 +765,11 @@
     ['eddy', 'lidia', 'heihachi', 'clive', 'anna', 'fahkumram', 'armor-king', 'miary-zo'],
     ['kunimitsu', 'bob', 'roger-jr']
   ];
-  // mode grid: grid=quick / grid=std di URL, kalau tidak ada pakai mode terakhir. Tekan SELECT saat memilih untuk ganti mode.
-  var SELECT_BTN = 8;
-  var gridMode = q.get('grid');
-  if (gridMode !== 'quick' && gridMode !== 'std') { try { gridMode = localStorage.getItem('u16-grid'); } catch (e) {} }
-  if (gridMode !== 'quick') gridMode = 'std';
-  var GRID = gridMode === 'quick' ? GRID_QUICK : GRID_STD;
-  function setGridMode(m) {
-    gridMode = m; GRID = m === 'quick' ? GRID_QUICK : GRID_STD;
-    try { localStorage.setItem('u16-grid', m); } catch (e) {}
-  }
+  // tahan START = Character Select biasa (grid 3 baris, mulai di '?'),
+  // tahan SELECT = Quick Select (grid 8 kolom, mulai di karakter terakhir)
+  var SELECT_BTN = parseInt(q.get('selbtn') || '8', 10);
+  var gridMode = 'std', GRID = GRID_STD;
+  function setGridMode(m) { gridMode = m; GRID = m === 'quick' ? GRID_QUICK : GRID_STD; }
   function startCur() {
     if (gridMode === 'quick') {
       for (var r = 0; r < GRID.length; r++) { var c = GRID[r].indexOf(window.__char); if (c >= 0) return { r: r, c: c }; }
@@ -1055,7 +1050,7 @@
   var pickMap = document.createElement('div'); pickMap.id = 'pickmap';
   panel.appendChild(pickMap);
   function renderMap() {
-    var h = '<div class="pm-title">' + (gridMode === 'quick' ? 'QUICK SELECT' : 'STANDARD') + '<span>SELECT = ganti</span></div>';
+    var h = '<div class="pm-title">' + (gridMode === 'quick' ? 'QUICK SELECT' : 'CHARACTER SELECT') + '</div>';
     for (var r = 0; r < GRID.length; r++) {
       h += '<div class="pm-row">';
       for (var c = 0; c < GRID[r].length; c++) h += '<i' + (r === cur.r && c === cur.c ? ' class="cur"' : '') + '></i>';
@@ -1068,7 +1063,7 @@
     return s === '?' ? '<span class="tname">?</span>' : nameHtml(s);
   }
 
-  var picking = false, cur = { r: 1, c: 7 }, startT0 = null, startFired = false, pickLast = 0;
+  var picking = false, cur = { r: 1, c: 7 }, startT0 = null, startFired = false, selT0 = null, selFired = false, pickLast = 0;
   function cellName() {
     var s = GRID[cur.r][cur.c];
     return s === '?' ? 'Random (?)' : CHARS[s][0];
@@ -1085,22 +1080,27 @@
   }
   function pickerInput(p, prev, now) {
     // tahan START 1 detik -> mulai mode pilih karakter
-    if (p[START_BTN] && !prev[START_BTN]) {
-      if (picking) { picking = false; showPick(null); startT0 = null; return; }
-      startT0 = now; startFired = false;
+    // START / SELECT ditekan saat sedang memilih = batal
+    var startDown = p[START_BTN] && !prev[START_BTN], selDown = p[SELECT_BTN] && !prev[SELECT_BTN];
+    if (startDown || selDown) {
+      if (picking) { picking = false; showPick(null); startT0 = selT0 = null; return; }
+      if (startDown) { startT0 = now; startFired = false; }
+      if (selDown) { selT0 = now; selFired = false; }
     }
     if (!p[START_BTN]) startT0 = null;
-    if (startT0 !== null && !startFired && now - startT0 >= HOLD_START_MS) {
-      startFired = true; picking = true; cur = startCur(); pickLast = now;
+    if (!p[SELECT_BTN]) selT0 = null;
+    var openStd = startT0 !== null && !startFired && now - startT0 >= HOLD_START_MS;
+    var openQuick = selT0 !== null && !selFired && now - selT0 >= HOLD_START_MS;
+    if (openStd || openQuick) {
+      if (openStd) startFired = true; else selFired = true;
+      setGridMode(openQuick ? 'quick' : 'std');
+      picking = true; cur = startCur(); pickLast = now;
       showPick(cursorHtml(), 'on');
       showCyf(); pickEl.classList.add('cyfwait'); renderMap();
       return;
     }
     if (!picking) return;
     var moved = false;
-    if (p[SELECT_BTN] && !prev[SELECT_BTN]) {   // ganti Standard <-> Quick Select
-      setGridMode(gridMode === 'quick' ? 'std' : 'quick'); cur = startCur(); moved = true;
-    }
     if (p[12] && !prev[12]) { move(-1, 0); moved = true; }
     if (p[13] && !prev[13]) { move(1, 0); moved = true; }
     if (p[14] && !prev[14]) { move(0, -1); moved = true; }
