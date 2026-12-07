@@ -58,6 +58,10 @@
       0 0 30px var(--glow);
     z-index: 2; transition: transform 40ms linear, box-shadow 40ms linear;
   }
+  .b .arr { position: absolute; left: 16%; top: 16%; width: 68%; height: 68%; }
+  .b .arr path { fill: #d4d7de; stroke: #1b1d22; stroke-width: 5; stroke-linejoin: round;
+                 filter: drop-shadow(0 3px 2px rgba(0,0,0,0.5)); }
+  .b.on .arr path { fill: #2a2d35; stroke: rgba(255,255,255,0.6); filter: none; }
   .b.s { width: 80px; height: 80px; --d: 7px; }
   .b.t { width: 56px; height: 56px; --d: 5px; }
   .b.on {
@@ -217,11 +221,14 @@
   ];
   var panel = document.getElementById('panel');
   var els = {};
+  var ARROW_ROT = { 12: 0, 15: 90, 13: 180, 14: 270 };   // atas, kanan, bawah, kiri
   LAYOUT.forEach(function (b) {
     var d = document.createElement('div');
     d.className = 'b k' + b.idx + (b.cls ? ' ' + b.cls : '');
     d.style.left = b.x + 'px'; d.style.top = b.y + 'px';
-    d.title = b.label;   // tombol dibiarkan polos abu-abu (tanpa tulisan)
+    d.title = b.label;   // tombol polos abu-abu, kecuali tombol arah diberi panah
+    if (ARROW_ROT[b.idx] !== undefined) d.innerHTML = '<svg class="arr" viewBox="0 0 100 100" style="transform:rotate(' + ARROW_ROT[b.idx] + 'deg)">' +
+      '<path d="M50 14 L84 50 L62 50 L62 86 L38 86 L38 50 L16 50 Z"/></svg>';
     panel.appendChild(d);
     els[b.idx] = d;
   });
