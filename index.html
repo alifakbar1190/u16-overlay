@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=block">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@800;900&display=block">
 <!--
-  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 39.
+  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 40.
 
   Parameter URL (opsional, gabungkan dengan &):
     (ukuran)    overlay otomatis menyesuaikan ukuran Browser Source (rasio 1122:534).
@@ -520,10 +520,40 @@
   // Waktu input: pakai timestamp dari controller (saat datanya berubah) bila ada,
   // bukan saat overlay mengecek. Di OBS pengecekan bisa melambat; timestamp controller tetap akurat (~1-4 ms).
   var lastPadTs = null;
+
+  // U16 Bridge (u16-bridge.bat): program kecil yang membaca controller langsung dari Windows,
+  // jadi input tetap terbaca walau window TEKKEN 8 sedang difokus (TikTok LIVE Studio / browser berhenti membaca gamepad).
+  // Kalau bridge berjalan, overlay memakai data bridge; kalau tidak, kembali ke Gamepad API biasa.
+  // bridge=0 mematikan, bridgeport= ganti port (default 8765).
+  var BR = { on: false, mask: 0, ts: null, off: Infinity, lastT: -1, ws: null };
+  (function connectBridge() {
+    if (q.get('bridge') === '0' || !window.WebSocket) return;
+    var port = q.get('bridgeport') || '8765';
+    var ws;
+    try { ws = new WebSocket('ws://127.0.0.1:' + port); } catch (e) { setTimeout(connectBridge, 3000); return; }
+    BR.ws = ws;
+    ws.onmessage = function (ev) {
+      var d; try { d = JSON.parse(ev.data); } catch (e) { return; }
+      var local = performance.now();
+      if (d.t < BR.lastT) BR.off = Infinity;          // bridge di-restart: hitung ulang selisih jam
+      BR.lastT = d.t;
+      BR.off = Math.min(BR.off, local - d.t);          // selisih jam bridge -> jam overlay (ambil yang terkecil)
+      BR.mask = d.b; BR.ts = d.t + BR.off; BR.on = true;
+      tick();                                          // proses tiap perubahan input satu per satu, dengan waktu dari bridge
+    };
+    ws.onclose = function () { BR.on = false; BR.ws = null; setTimeout(connectBridge, 2000); };
+  })();
+  window.__bridge = function () { return { on: BR.on, mask: BR.mask, lastT: BR.lastT }; };
+  window.__bridgeFeed = function (d) { if (BR.ws && BR.ws.onmessage) BR.ws.onmessage({ data: JSON.stringify(d) }); };   // untuk tes
+
   function readPad() {
     var pressed = {};
-    var pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    var pads = BR.on ? [] : (navigator.getGamepads ? navigator.getGamepads() : []);
     var ts = null, now = performance.now();
+    if (BR.on) {
+      for (var bi = 0; bi < 17; bi++) if (BR.mask & (1 << bi)) pressed[bi] = true;
+      ts = BR.ts;
+    }
     for (var i = 0; i < pads.length; i++) {
       var p = pads[i]; if (!p) continue;
       for (var j = 0; j < p.buttons.length; j++) {
