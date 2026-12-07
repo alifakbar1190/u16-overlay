@@ -24,7 +24,9 @@
     Dragunov  f,n,f,n,f:2 atau f,n,f:2               -> blue spark
               (tombol 2 di frame yang sama dengan tap maju terakhir)
     bg=0        0 = tanpa gambar background (panel transparan)
-    test=1      mode tes keyboard: panah = arah, U/I/J/K = tombol 1/2/3/4
+    char=slug   karakter awal, mis. char=dragunov (lihat daftar CHARS). Tanpa ini: pilihan terakhir.
+    wrap=1      0 = kursor berhenti di ujung baris (tidak memutar)
+    test=1      mode tes keyboard: panah = arah, U/I/J/K = tombol 1/2/3/4, Enter = START
 -->
 <style>
   html, body { margin: 0; background: transparent; overflow: hidden; }
@@ -90,6 +92,18 @@
   }
   .b.zap { box-shadow: 0 0 18px #3aa0ff, 0 0 40px #5b6cff; border-color: #bfe6ff; }
 
+  /* ---------- Background karakter ---------- */
+  #charimg { position: absolute; left: 50%; top: 0; height: 830px; transform: translateX(-50%);
+             z-index: 0; display: none; pointer-events: none; }
+  #shade { position: absolute; inset: 0; z-index: 1; display: none; background: rgba(0,0,0,0.35); pointer-events: none; }
+
+  /* ---------- Mode pilih karakter ---------- */
+  #pick { position: absolute; left: 50%; top: 210px; transform: translateX(-50%); z-index: 6; display: none;
+          padding: 14px 28px; border-radius: 14px; white-space: nowrap;
+          font: bold 34px "Segoe UI", sans-serif; color: #fff; text-shadow: 0 2px 4px #000;
+          background: rgba(10,12,20,0.85); border: 3px solid #5fb8ff; box-shadow: 0 0 20px #3a7bff; }
+  #pick.on, #pick.done { display: block; }
+  #pick.done { border-color: #ffcc00; box-shadow: 0 0 20px #ffaa00; }
   /* ---------- Riwayat input (notasi Tekken 8) ---------- */
   #hist { position: absolute; top: 26px; left: 262px; right: 28px; height: 56px; z-index: 5;
           display: flex; justify-content: flex-end; align-items: center; gap: 8px; overflow: hidden; }
@@ -173,7 +187,7 @@
   // ---------- Membaca input ----------
   var keys = {};   // mode tes keyboard
   if (q.get('test') === '1') {
-    var KM = { ArrowUp: 12, ArrowDown: 13, ArrowLeft: 14, ArrowRight: 15, KeyU: LP, KeyI: RP, KeyJ: LK, KeyK: RK };
+    var KM = { ArrowUp: 12, ArrowDown: 13, ArrowLeft: 14, ArrowRight: 15, KeyU: LP, KeyI: RP, KeyJ: LK, KeyK: RK, Enter: 9 };
     addEventListener('keydown', function (e) { if (KM[e.code] !== undefined) { keys[KM[e.code]] = true; e.preventDefault(); } });
     addEventListener('keyup',   function (e) { if (KM[e.code] !== undefined) { keys[KM[e.code]] = false; e.preventDefault(); } });
   }
@@ -318,12 +332,167 @@
     }).join('');
   }
 
+  // ---------- Background per karakter ----------
+  // Cara pakai: di layar Character Select (kursor di "?"), tahan START 3 detik,
+  // gerakkan kursor seperti di game, lalu tekan tombol 1/2/3/4 untuk memilih.
+  // Tekan START sekali lagi untuk batal. Pilihan disimpan dan dipakai lagi setelah refresh.
+  // Gambar dari situs resmi TEKKEN 8 (Bandai Namco Entertainment Europe).
+  var IMG = 'https://p325k7wa.twic.pics/high/tekken/tekken-8/02-characters/';
+  var CHARS = {
+    'armor-king': ['Armor King', 'new-gallery/Wide/ARMOR-KING-wide-dlc.png', 'new-gallery/Foreground/bg-Devil Jin.png'],
+    'eddy': ['Eddy Gordo', 'new-gallery/Wide/eddy-render-v2.png', 'new-gallery/Foreground/bg-Zafina.png'],
+    'claudio': ['Claudio Serafino', 'new-gallery/Wide/Claudio-Serafino_new.png', 'new-gallery/Foreground/bg-ClaudioSerafino.png'],
+    'zafina': ['Zafina', 'new-gallery/Wide/Zafina_new.png', 'new-gallery/Foreground/bg-Zafina.png'],
+    'paul': ['Paul Phoenix', 'new-gallery/Wide/Paul-Phoenix_new_2.png', 'new-gallery/Foreground/bg-Paul.png'],
+    'raven': ['Raven', 'new-gallery/Wide/Raven_new.png', 'new-gallery/Foreground/bg-Raven.png'],
+    'victor': ['Victor Chevalier', 'new-gallery/Wide/Victor-Chevalier_new.png', 'new-gallery/Foreground/bg-VictorChevalier.png'],
+    'reina': ['Reina', 'new-gallery/Wide/Reina_new.png', 'new-gallery/Foreground/bg-Reina.png'],
+    'azucena': ['Azucena', 'new-gallery/Wide/Azucena_new.png', 'new-gallery/Foreground/bg-Azucena.png'],
+    'shaheen': ['Shaheen', 'new-gallery/Wide/Shaheen_new.png', 'new-gallery/Foreground/bg-Shaheen.png'],
+    'law': ['Marshall Law', 'new-gallery/Wide/Marshall-Law_new.png', 'new-gallery/Foreground/bg-MarshallLaw.png'],
+    'leroy': ['Leroy Smith', 'new-gallery/Wide/Leroy-Smith_new.png', 'new-gallery/Foreground/bg-LeroySmith.png'],
+    'leo': ['Leo', 'new-gallery/Wide/Leo_new.png', 'new-gallery/Foreground/bg-Leo.png'],
+    'lidia': ['Lidia Sobieska', 'new-gallery/Wide/Lidia_new.png', 'new-gallery/Foreground/bg-lidia.png'],
+    'miary-zo': ['Miary Zo', 'new-gallery/Wide/miary_zo_dlc.png', 'new-gallery/Foreground/bg-LeeChaolan.png'],
+    'kunimitsu': ['Kunimitsu', 'dlc/Kunimitsu/kunimitsu_wide.png', 'new-gallery/Foreground/bg-Jin.png'],
+    'heihachi': ['Heihachi Mishima', 'new-gallery/Wide/heihachi-render.png', 'new-gallery/Foreground/bg-heihachi-v1.png'],
+    'panda': ['Panda', 'new-gallery/Wide/Panda_new.png', 'new-gallery/Foreground/bg-Panda.png'],
+    'asuka': ['Asuka Kazama', 'new-gallery/Wide/Asuka_new.png', 'new-gallery/Foreground/bg-Asuka.png'],
+    'lee': ['Lee Chaolan', 'new-gallery/Wide/lee_new.png', 'new-gallery/Foreground/bg-LeeChaolan.png'],
+    'xiaoyu': ['Ling Xiaoyu', 'new-gallery/Wide/Ling-Xiaoyu_new.png', 'new-gallery/Foreground/bg-LingXiaoyu.png'],
+    'jin': ['Jin Kazama', 'new-gallery/Wide/JIN_new.png', 'new-gallery/Foreground/bg-Jin.png'],
+    'kazuya': ['Kazuya Mishima', 'new-gallery/Wide/Kazuya-Mishima_new.png', 'new-gallery/Foreground/bg-Kazuya.png'],
+    'nina': ['Nina Williams', 'new-gallery/Wide/Nina-Williams_new.png', 'new-gallery/Foreground/bg-NinaWilliams.png'],
+    'hwoarang': ['Hwoarang', 'new-gallery/Wide/Hwoarang_new.png', 'new-gallery/Foreground/bg-Hwoarang.png'],
+    'feng': ['Feng Wei', 'new-gallery/Wide/Feng-Wei_new.png', 'new-gallery/Foreground/bg-FengWei.png'],
+    'yoshimitsu': ['Yoshimitsu', 'new-gallery/Wide/Yoshimitsu_new.png', 'new-gallery/Foreground/bg-Yoshimitsu.png'],
+    'clive': ['Clive Rosfield', 'new-gallery/Wide/Clive-render-3.png', 'new-gallery/Foreground/bg-Jin.png'],
+    'bob': ['Bob', 'dlc/Bob/Bob-Wide.png', 'new-gallery/Foreground/bg-Jin.png'],
+    'roger-jr': ['Roger Jr.', 'dlc/Roger_Jr/RogerJr-Wide.png', 'dlc/Roger_Jr/RogerJr_thumbnail_background.png'],
+    'anna': ['Anna Williams', 'new-gallery/Wide/Anna_new.png', 'new-gallery/Foreground/bg-Fury.png'],
+    'kuma': ['Kuma', 'new-gallery/Wide/Kuma_new.png', 'new-gallery/Foreground/bg-Kuma.png'],
+    'lili': ['Lili', 'new-gallery/Wide/Lili_new.png', 'new-gallery/Foreground/bg-Lili.png'],
+    'alisa': ['Alisa Bosconovitch', 'new-gallery/Wide/Alisa_new.png', 'new-gallery/Foreground/bg-AlisaBosconovitch.png'],
+    'lars': ['Lars Alexandersson', 'new-gallery/Wide/Lars-Alexandersson_new.png', 'new-gallery/Foreground/bg-LarsAlexandersson.png'],
+    'jun': ['Jun Kazama', 'new-gallery/Wide/Jun-Kazama_new.png', 'new-gallery/Foreground/bg-Kazama.png'],
+    'devil-jin': ['Devil Jin', 'new-gallery/Wide/devil-jin_new.png', 'new-gallery/Foreground/bg-DevilJin.png'],
+    'jack-8': ['Jack-8', 'new-gallery/Wide/Jack-8_new.png', 'new-gallery/Foreground/bg-Jack-8.png'],
+    'king': ['King', 'new-gallery/Wide/King_new.png', 'new-gallery/Foreground/bg-King.png'],
+    'steve': ['Steve Fox', 'new-gallery/Wide/Steve-Fox_new.png', 'new-gallery/Foreground/bg-Steve-Fox.png'],
+    'dragunov': ['Sergei Dragunov', 'new-gallery/Wide/Sergei-Dragunov_new.png', 'new-gallery/Foreground/bg-Sergei-Dragunov.png'],
+    'bryan': ['Bryan Fury', 'new-gallery/Wide/Bryan-Fury_new.png', 'new-gallery/Foreground/bg-Fury.png'],
+    'fahkumram': ['Fahkumram', 'new-gallery/Wide/Fahkumram_new.png', 'new-gallery/Foreground/bg-Jin.png']
+  };
+  // Grid layar Character Select TEKKEN 8 (baris atas ke bawah, kiri ke kanan). '?' = Random (posisi awal).
+  var GRID = [
+    ['armor-king', 'eddy', 'claudio', 'zafina', 'paul', 'raven', 'victor', 'reina', 'azucena', 'shaheen', 'law', 'leroy', 'leo', 'lidia', 'miary-zo'],
+    ['kunimitsu', 'heihachi', 'panda', 'asuka', 'lee', 'xiaoyu', 'jin', '?', 'kazuya', 'nina', 'hwoarang', 'feng', 'yoshimitsu', 'clive', 'bob'],
+    ['roger-jr', 'anna', 'kuma', 'lili', 'alisa', 'lars', 'jun', 'devil-jin', 'jack-8', 'king', 'steve', 'dragunov', 'bryan', 'fahkumram']
+  ];
+  var START_BTN = 9, HOLD_START_MS = 3000, PICK_TIMEOUT_MS = 15000;
+  var WRAP = q.get('wrap') !== '0';                  // kursor kanan di ujung baris kembali ke kiri
+  var defaultBg = panel.style.background;            // gambar bawaan (Devil Jin)
+  var pickEl = document.createElement('div');
+  pickEl.id = 'pick';
+  panel.appendChild(pickEl);
+
+  // Render karakter DLC punya label "DLC" kecil di pojok atas: potong area itu.
+  // [x mulai, x akhir, y akhir] dalam persen gambar.
+  var DLC_NOTCH = {
+    'heihachi': [63, 88, 22], 'armor-king': [72, 97, 17], 'eddy': [14, 37, 22], 'bob': [70, 93, 22],
+    'lidia': [20, 43, 20], 'anna': [67, 89, 22], 'clive': [66, 89, 22], 'fahkumram': [65, 88, 22],
+    'miary-zo': [66, 93, 22], 'kunimitsu': [68, 91, 22], 'roger-jr': [68, 90, 22]
+  };
+  var charImg = document.createElement('img');
+  charImg.id = 'charimg'; charImg.alt = '';
+  var shade = document.createElement('div');
+  shade.id = 'shade';
+  panel.insertBefore(shade, panel.firstChild);
+  panel.insertBefore(charImg, panel.firstChild);
+
+  function applyChar(slug, announce) {
+    if (q.get('bg') === '0') return;
+    if (!CHARS[slug]) {
+      panel.style.background = defaultBg; charImg.style.display = 'none'; shade.style.display = 'none';
+      return;
+    }
+    var c = CHARS[slug], n = DLC_NOTCH[slug];
+    panel.style.background = 'url("' + IMG + c[2] + '?twic=v1/cover=1122x534") center / cover no-repeat, #15161a';
+    charImg.src = IMG + c[1] + '?twic=v1/resize=-x830';
+    charImg.style.clipPath = n
+      ? 'polygon(0 0, ' + n[0] + '% 0, ' + n[0] + '% ' + n[2] + '%, ' + n[1] + '% ' + n[2] + '%, ' + n[1] + '% 0, 100% 0, 100% 100%, 0 100%)'
+      : 'none';
+    charImg.style.display = 'block'; shade.style.display = 'block';
+    try { localStorage.setItem('u16-char', slug); } catch (e) {}
+    if (announce) showPick(CHARS[slug][0], 'done');
+    window.__char = slug;
+  }
+  function showPick(text, state) {
+    pickEl.textContent = text;
+    pickEl.className = state;
+    if (state === 'done') setTimeout(function () { if (pickEl.className === 'done') pickEl.className = ''; }, 2000);
+  }
+
+  var picking = false, cur = { r: 1, c: 7 }, startT0 = null, startFired = false, pickLast = 0;
+  function cellName() {
+    var s = GRID[cur.r][cur.c];
+    return s === '?' ? 'Random (?)' : CHARS[s][0];
+  }
+  function move(dr, dc) {
+    if (dc) {
+      var len = GRID[cur.r].length, nc = cur.c + dc;
+      cur.c = WRAP ? (nc + len) % len : Math.max(0, Math.min(len - 1, nc));
+    }
+    if (dr) {
+      cur.r = WRAP ? (cur.r + dr + GRID.length) % GRID.length : Math.max(0, Math.min(GRID.length - 1, cur.r + dr));
+      cur.c = Math.min(cur.c, GRID[cur.r].length - 1);
+    }
+  }
+  function pickerInput(p, prev, now) {
+    // tahan START 3 detik -> mulai mode pilih karakter
+    if (p[START_BTN] && !prev[START_BTN]) {
+      if (picking) { picking = false; showPick('Batal', 'done'); startT0 = null; return; }
+      startT0 = now; startFired = false;
+    }
+    if (!p[START_BTN]) startT0 = null;
+    if (startT0 !== null && !startFired && now - startT0 >= HOLD_START_MS) {
+      startFired = true; picking = true; cur = { r: 1, c: 7 }; pickLast = now;
+      showPick('Pilih karakter: ' + cellName(), 'on');
+      return;
+    }
+    if (!picking) return;
+    var moved = false;
+    if (p[12] && !prev[12]) { move(-1, 0); moved = true; }
+    if (p[13] && !prev[13]) { move(1, 0); moved = true; }
+    if (p[14] && !prev[14]) { move(0, -1); moved = true; }
+    if (p[15] && !prev[15]) { move(0, 1); moved = true; }
+    if (moved) { pickLast = now; showPick('Pilih karakter: ' + cellName(), 'on'); }
+    var confirm = ATK.some(function (a) { return p[a[0]] && !prev[a[0]]; });
+    if (confirm) {
+      picking = false;
+      var s = GRID[cur.r][cur.c];
+      if (s === '?') showPick('Random: background tidak diganti', 'done');
+      else applyChar(s, true);
+    } else if (now - pickLast > PICK_TIMEOUT_MS) {
+      picking = false; showPick('Waktu habis', 'done');
+    }
+  }
+
+  // karakter awal: ?char=slug di URL, kalau tidak ada pakai pilihan terakhir yang tersimpan
+  (function () {
+    var s = q.get('char');
+    if (!s) { try { s = localStorage.getItem('u16-char'); } catch (e) {} }
+    if (s && CHARS[s]) applyChar(s, false);
+  })();
+  window.__picker = function () { return { picking: picking, r: cur.r, c: cur.c, name: cellName() }; };
+
   function tick() {
     var s = readPad(), p = s.pressed, now = s.t;
 
     // tampilan tombol
     for (var idx in els) els[idx].classList.toggle('on', !!p[idx]);
     noteInput(p, prevPressed, now);
+    pickerInput(p, prevPressed, now);
 
     var rpDown = p[RP] && !prevPressed[RP];
     if (rpDown) lastRP = now;
