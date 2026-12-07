@@ -5,7 +5,7 @@
 <title>U16 Overlay + EWGF</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=block">
 <!--
-  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 17.
+  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 18.
 
   Parameter URL (opsional, gabungkan dengan &):
     (ukuran)    overlay otomatis menyesuaikan ukuran Browser Source (rasio 1122:534).
@@ -16,14 +16,15 @@
     lp=2 rp=3 lk=0 rk=1
                 indeks tombol gamepad untuk 1 (LP), 2 (RP), 3 (LK), 4 (RK). Standar XInput:
                 0=A 1=B 2=X 3=Y 4=LB 5=RB 6=LT 7=RT
-    jf=14       toleransi just frame dalam milidetik (default 14; 1 frame = 16,7)
+    jf=8        toleransi just frame df & tombol dalam ms (default 8 = setengah frame; 1 frame = 16,7)
+    motion=400  batas waktu gerakan f,n,(d),df dalam ms
     seen=8      arah yang ditahan kurang dari ini (ms) dianggap tidak terbaca game
     streak=2000 counter EWGF putus kalau tidak ada EWGF lagi selama ini (ms)
     wgf=0       1 = tampilkan juga notifikasi kalau tombol 2 telat (WGF / Dragunov)
     hist=1      0 = sembunyikan riwayat 10 input terakhir (ikon notasi Tekken 8, dimuat dari tekkenwarehouse.com)
 
   Gerakan yang dideteksi:
-    EWGF      f,n,df:2 saja (Heihachi: juga f,n,df:1) -> badai petir
+    EWGF      f,n,d,df:2 atau f,n,df:2 (Heihachi: juga :1) -> badai petir
     Dragunov  f,n,f,n,f:2 atau f,n,f:2 (hanya saat karakter Dragunov) -> blue spark
               (tombol 2 di frame yang sama dengan tap maju terakhir)
     bg=0        0 = tanpa gambar background (panel transparan)
@@ -204,10 +205,13 @@
   var RP = parseInt(q.get('rp') || '3', 10);         // tombol "2"
   var LK = parseInt(q.get('lk') || '0', 10);         // tombol "3"
   var RK = parseInt(q.get('rk') || '1', 10);         // tombol "4"
-  var JF_MS = parseFloat(q.get('jf') || '14');       // toleransi just frame (1 frame = 16,7 ms)
+  // Just frame: tombol harus di frame yang SAMA dengan frame pertama df (0 frame toleransi).
+  // Batas frame game tidak diketahui overlay; selisih <= 8 ms (setengah frame) berarti
+  // kemungkinan besar (>50%) keduanya jatuh di frame yang sama.
+  var JF_MS = parseFloat(q.get('jf') || '8');
   var SHOW_WGF = q.get('wgf') === '1';
   var SHOW_HIST = q.get('hist') !== '0';
-  var MOTION_MS = 300;                                // batas waktu f,n,(d),df
+  var MOTION_MS = parseFloat(q.get('motion') || '400'); // batas waktu f,n,(d),df (~24 frame, longgar)
   var FRAME = 1000 / 60;
 
   // Ukuran: default menyesuaikan otomatis ke ukuran Browser Source, di tengah.
@@ -345,8 +349,10 @@
     // raw berakhir dengan entry dir 3 (baru saja masuk df)
     var h = seenHist(raw);
     if (!h.length || h[h.length - 1].dir !== 3) return null;
-    // ketat: hanya f, n, df (tanpa d di antaranya)
+    // gerakan longgar: f, n, [d], df  (d boleh ada / tidak, jeda antar arah bebas asal total <= MOTION_MS)
+    // yang ketat hanya tombolnya: harus di frame yang sama dengan frame pertama df (lihat JF_MS)
     var i = h.length - 2;
+    if (i >= 0 && h[i].dir === 2) i--;           // d opsional
     if (i < 0 || h[i].dir !== 5) return null;    // harus netral
     i--;
     if (i < 0 || h[i].dir !== 6) return null;    // harus maju
