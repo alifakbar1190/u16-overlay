@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=block">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@800;900&display=block">
 <!--
-  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 35.
+  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 36.
 
   Parameter URL (opsional, gabungkan dengan &):
     (ukuran)    overlay otomatis menyesuaikan ukuran Browser Source (rasio 1122:534).
@@ -307,6 +307,20 @@
   /* nama karakter di kursor baru muncul setelah judul selesai menghantam */
   #pick.on.cyfwait { animation: cyfPick 1.5s linear both; }
   @keyframes cyfPick { 0%, 80% { opacity: 0; } 100% { opacity: 1; } }
+  /* peta grid kecil saat memilih karakter */
+  #pickmap { position: absolute; left: 50%; top: 400px; transform: translateX(-50%); z-index: 7; display: none; pointer-events: none;
+    padding: 8px 12px 10px; background: rgba(6,4,10,0.78); border: 1px solid rgba(255,42,99,0.5); border-radius: 6px;
+    animation: cyfPick 1.5s linear both; }
+  #pickmap.on { display: block; }
+  #pickmap .pm-title { font-family: "Saira Condensed", Impact, sans-serif; font-weight: 900; font-size: 15px; letter-spacing: 3px; color: #fff;
+    text-align: center; margin-bottom: 6px; }
+  #pickmap .pm-title span { font-weight: 800; font-size: 11px; letter-spacing: 1px; color: rgba(255,255,255,0.55); margin-left: 10px; }
+  #pickmap .pm-row { display: flex; gap: 3px; margin-top: 3px; }
+  #pickmap.quick .pm-row { justify-content: flex-start; }
+  #pickmap.std .pm-row { justify-content: center; }
+  #pickmap i { display: block; width: 22px; height: 11px; background: rgba(255,255,255,0.16); border-radius: 2px; }
+  #pickmap.std i { width: 14px; height: 12px; }
+  #pickmap i.cur { background: #ff2a63; box-shadow: 0 0 8px #ff2a63, 0 0 0 2px #fff inset; }
   /* angka frame (sprite timer TEKKEN 8: 10 digit x 160px) */
   .dg { display: inline-block; width: 54px; height: 70px; background-size: 540px 70px; background-repeat: no-repeat; }
   #label .big img { height: 96px; width: 96px; vertical-align: middle; }
@@ -736,11 +750,38 @@
     'fahkumram': ['Fahkumram', 'new-gallery/Wide/Fahkumram_new.png', 'new-gallery/Foreground/bg-Jin.png']
   };
   // Grid layar Character Select TEKKEN 8 (baris atas ke bawah, kiri ke kanan). '?' = Random (posisi awal).
-  var GRID = [
+  var GRID_STD = [
     ['armor-king', 'eddy', 'claudio', 'zafina', 'paul', 'raven', 'victor', 'reina', 'azucena', 'shaheen', 'law', 'leroy', 'leo', 'lidia', 'miary-zo'],
     ['kunimitsu', 'heihachi', 'panda', 'asuka', 'lee', 'xiaoyu', 'jin', '?', 'kazuya', 'nina', 'hwoarang', 'feng', 'yoshimitsu', 'clive', 'bob'],
     ['roger-jr', 'anna', 'kuma', 'lili', 'alisa', 'lars', 'jun', 'devil-jin', 'jack-8', 'king', 'steve', 'dragunov', 'bryan', 'fahkumram']
   ];
+  // Grid QUICK SELECT TEKKEN 8: 8 kolom, abjad untuk karakter dasar lalu DLC sesuai urutan rilis.
+  // Kursor mulai di karakter terakhir yang dipilih (sama seperti di game).
+  var GRID_QUICK = [
+    ['alisa', 'asuka', 'azucena', 'bryan', 'claudio', 'devil-jin', 'dragunov', 'feng'],
+    ['hwoarang', 'jack-8', 'jin', 'jun', 'kazuya', 'king', 'kuma', 'lars'],
+    ['law', 'lee', 'leo', 'leroy', 'lili', 'nina', 'panda', 'paul'],
+    ['raven', 'reina', 'shaheen', 'steve', 'victor', 'xiaoyu', 'yoshimitsu', 'zafina'],
+    ['eddy', 'lidia', 'heihachi', 'clive', 'anna', 'fahkumram', 'armor-king', 'miary-zo'],
+    ['kunimitsu', 'bob', 'roger-jr']
+  ];
+  // mode grid: grid=quick / grid=std di URL, kalau tidak ada pakai mode terakhir. Tekan SELECT saat memilih untuk ganti mode.
+  var SELECT_BTN = 8;
+  var gridMode = q.get('grid');
+  if (gridMode !== 'quick' && gridMode !== 'std') { try { gridMode = localStorage.getItem('u16-grid'); } catch (e) {} }
+  if (gridMode !== 'quick') gridMode = 'std';
+  var GRID = gridMode === 'quick' ? GRID_QUICK : GRID_STD;
+  function setGridMode(m) {
+    gridMode = m; GRID = m === 'quick' ? GRID_QUICK : GRID_STD;
+    try { localStorage.setItem('u16-grid', m); } catch (e) {}
+  }
+  function startCur() {
+    if (gridMode === 'quick') {
+      for (var r = 0; r < GRID.length; r++) { var c = GRID[r].indexOf(window.__char); if (c >= 0) return { r: r, c: c }; }
+      return { r: 0, c: 0 };
+    }
+    return { r: 1, c: 7 };
+  }
   var START_BTN = 9, HOLD_START_MS = parseFloat(q.get('hold') || '1000'), PICK_TIMEOUT_MS = 15000;
   var WRAP = q.get('wrap') !== '0';                  // kursor kanan di ujung baris kembali ke kiri
   var defaultBg = '';                                // '' = gambar bawaan dari CSS (Devil Jin)
@@ -1002,13 +1043,25 @@
   var pickTimer = null;
   function showPick(html, state) {
     clearTimeout(pickTimer);
-    if (state !== 'on') hideCyf();
+    if (state !== 'on') { hideCyf(); pickMap.className = ''; }
     if (!html) { pickEl.className = ''; return; }
     pickEl.innerHTML = html;
     pickEl.className = '';
     void pickEl.getBoundingClientRect();
     pickEl.className = state;
     if (state === 'done') pickTimer = setTimeout(function () { pickEl.className = ''; }, 2000);
+  }
+  // peta grid kecil: posisi kursor overlay, untuk dicocokkan dengan kursor di game
+  var pickMap = document.createElement('div'); pickMap.id = 'pickmap';
+  panel.appendChild(pickMap);
+  function renderMap() {
+    var h = '<div class="pm-title">' + (gridMode === 'quick' ? 'QUICK SELECT' : 'STANDARD') + '<span>SELECT = ganti</span></div>';
+    for (var r = 0; r < GRID.length; r++) {
+      h += '<div class="pm-row">';
+      for (var c = 0; c < GRID[r].length; c++) h += '<i' + (r === cur.r && c === cur.c ? ' class="cur"' : '') + '></i>';
+      h += '</div>';
+    }
+    pickMap.innerHTML = h; pickMap.className = 'on ' + gridMode;
   }
   function cursorHtml() {
     var s = GRID[cur.r][cur.c];
@@ -1038,18 +1091,21 @@
     }
     if (!p[START_BTN]) startT0 = null;
     if (startT0 !== null && !startFired && now - startT0 >= HOLD_START_MS) {
-      startFired = true; picking = true; cur = { r: 1, c: 7 }; pickLast = now;
+      startFired = true; picking = true; cur = startCur(); pickLast = now;
       showPick(cursorHtml(), 'on');
-      showCyf(); pickEl.classList.add('cyfwait');
+      showCyf(); pickEl.classList.add('cyfwait'); renderMap();
       return;
     }
     if (!picking) return;
     var moved = false;
+    if (p[SELECT_BTN] && !prev[SELECT_BTN]) {   // ganti Standard <-> Quick Select
+      setGridMode(gridMode === 'quick' ? 'std' : 'quick'); cur = startCur(); moved = true;
+    }
     if (p[12] && !prev[12]) { move(-1, 0); moved = true; }
     if (p[13] && !prev[13]) { move(1, 0); moved = true; }
     if (p[14] && !prev[14]) { move(0, -1); moved = true; }
     if (p[15] && !prev[15]) { move(0, 1); moved = true; }
-    if (moved) { pickLast = now; pickEl.innerHTML = cursorHtml(); }
+    if (moved) { pickLast = now; pickEl.innerHTML = cursorHtml(); renderMap(); }
     var confirm = ATK.some(function (a) { return p[a[0]] && !prev[a[0]]; });
     if (confirm) {
       picking = false;
