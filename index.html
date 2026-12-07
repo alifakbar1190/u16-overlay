@@ -5,7 +5,7 @@
 <title>U16 Overlay + EWGF</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=block">
 <!--
-  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 14.
+  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 15.
 
   Parameter URL (opsional, gabungkan dengan &):
     (ukuran)    overlay otomatis menyesuaikan ukuran Browser Source (rasio 1122:534).
@@ -16,7 +16,9 @@
     lp=2 rp=3 lk=0 rk=1
                 indeks tombol gamepad untuk 1 (LP), 2 (RP), 3 (LK), 4 (RK). Standar XInput:
                 0=A 1=B 2=X 3=Y 4=LB 5=RB 6=LT 7=RT
-    jf=10       toleransi just frame dalam milidetik (default 10)
+    jf=14       toleransi just frame dalam milidetik (default 14; 1 frame = 16,7)
+    seen=8      arah yang ditahan kurang dari ini (ms) dianggap tidak terbaca game
+    streak=1000 counter EWGF putus kalau tidak ada EWGF lagi selama ini (ms)
     wgf=0       1 = tampilkan juga notifikasi kalau tombol 2 telat (WGF / Dragunov)
     hist=1      0 = sembunyikan riwayat 10 input terakhir (ikon notasi Tekken 8, dimuat dari tekkenwarehouse.com)
 
@@ -200,7 +202,7 @@
   var RP = parseInt(q.get('rp') || '3', 10);         // tombol "2"
   var LK = parseInt(q.get('lk') || '0', 10);         // tombol "3"
   var RK = parseInt(q.get('rk') || '1', 10);         // tombol "4"
-  var JF_MS = parseFloat(q.get('jf') || '10');       // toleransi just frame
+  var JF_MS = parseFloat(q.get('jf') || '14');       // toleransi just frame (1 frame = 16,7 ms)
   var SHOW_WGF = q.get('wgf') === '1';
   var SHOW_HIST = q.get('hist') !== '0';
   var MOTION_MS = 300;                                // batas waktu f,n,(d),df
@@ -269,10 +271,13 @@
     addEventListener('keydown', function (e) { if (KM[e.code] !== undefined) { keys[KM[e.code]] = true; e.preventDefault(); } });
     addEventListener('keyup',   function (e) { if (KM[e.code] !== undefined) { keys[KM[e.code]] = false; e.preventDefault(); } });
   }
+  // Waktu input: pakai timestamp dari controller (saat datanya berubah) bila ada,
+  // bukan saat overlay mengecek. Di OBS pengecekan bisa melambat; timestamp controller tetap akurat (~1-4 ms).
+  var lastPadTs = null;
   function readPad() {
     var pressed = {};
     var pads = navigator.getGamepads ? navigator.getGamepads() : [];
-    var ts = null;
+    var ts = null, now = performance.now();
     for (var i = 0; i < pads.length; i++) {
       var p = pads[i]; if (!p) continue;
       for (var j = 0; j < p.buttons.length; j++) {
@@ -290,7 +295,10 @@
       break; // pakai controller pertama yang tersambung
     }
     for (var k in keys) if (keys[k]) pressed[k] = true;
-    return { pressed: pressed, t: performance.now() };
+    var t = now;
+    if (ts !== null && ts !== lastPadTs && ts <= now && now - ts < 100) t = ts;
+    lastPadTs = ts;
+    return { pressed: pressed, t: t };
   }
 
   // Arah dalam notasi numpad, relatif terhadap arah hadap.
@@ -314,8 +322,26 @@
   var lastRP = null;                             // waktu tombol 2 ditekan
   var prevPressed = {};
 
-  function ewgfMotion(h) {
-    // h berakhir dengan entry dir 3 (baru saja masuk df)
+  // Game membaca input sekali per frame (16,7 ms). Arah yang tertahan lebih singkat dari SEEN_MS
+  // kemungkinan besar tidak terbaca game, jadi dibuang dari riwayat sebelum dicocokkan:
+  //  - netral sekejap (f langsung ke d) -> bukan EWGF di game, jadi tidak dihitung
+  //  - arah transisi sekejap (mis. maju terpencet sesaat sebelum bawah) -> diabaikan, seperti di game
+  var SEEN_MS = parseFloat(q.get('seen') || '8');
+  function seenHist(h) {
+    var out = [];
+    for (var i = 0; i < h.length; i++) {
+      var dur = i + 1 < h.length ? h[i + 1].t - h[i].t : Infinity;   // entry terakhir = arah sekarang
+      if (dur < SEEN_MS) continue;
+      if (out.length && out[out.length - 1].dir === h[i].dir) continue;
+      out.push(h[i]);
+    }
+    return out;
+  }
+
+  function ewgfMotion(raw) {
+    // raw berakhir dengan entry dir 3 (baru saja masuk df)
+    var h = seenHist(raw);
+    if (!h.length || h[h.length - 1].dir !== 3) return null;
     var i = h.length - 2;
     if (i >= 0 && h[i].dir === 2) i--;           // d opsional
     if (i < 0 || h[i].dir !== 5) return null;    // harus netral
@@ -324,8 +350,10 @@
     return (h[h.length - 1].t - h[i].t) <= MOTION_MS ? 'ewgf' : null;
   }
 
-  function dragMotion(h) {
-    // h berakhir dengan entry dir 6 (tap maju terakhir)
+  function dragMotion(raw) {
+    // raw berakhir dengan entry dir 6 (tap maju terakhir)
+    var h = seenHist(raw);
+    if (!h.length || h[h.length - 1].dir !== 6) return null;
     var n = h.length, end = h[n - 1].t;
     function is(k, d) { return n - k >= 0 && h[n - k].dir === d; }
     if (!(is(2, 5) && is(3, 6))) return null;
@@ -338,11 +366,20 @@
   }
 
   // dir = arah saat ini; "telat" hanya dihitung kalau arah akhir gerakan masih ditahan
+  // side=auto: overlay tidak tahu kita menghadap kanan atau kiri, jadi dua arah dicek.
+  // Supaya gerakan "mundur" (b,n,db+2) tidak terbaca EWGF, arah hadap dikunci ke sisi
+  // EWGF terakhir; sisi sebaliknya baru diterima kalau 4 detik tidak ada EWGF di sisi itu.
+  var lockSide = null, lockT = -1e9, LOCK_MS = 4000;
+  function sideOk(fr, now) {
+    return facings.length === 1 || lockSide === null || lockSide === fr || now - lockT > LOCK_MS;
+  }
   function check(kind, fr, now, dir) {
     var e = lastEnd[kind][fr];
     if (!e || e.used || !e.variant || lastRP === null) return;
+    if (!sideOk(fr, now)) return;
     var dt = lastRP - e.t;                       // + = tombol 2 setelah arah
     if (Math.abs(dt) <= JF_MS) {
+      lockSide = fr; lockT = now;
       useAll(); fire(kind, dt, e.variant);
     } else if (dt > JF_MS && dt <= 150 && now === lastRP && dir === (kind === 'ewgf' ? 3 : 6)) {
       useAll(); fire(kind === 'ewgf' ? 'wgf' : 'dragLate', dt, e.variant);
@@ -650,6 +687,7 @@
   // ---------- Counter streak EWGF ----------
   // Tiap EWGF berhasil: X1, X2, X3, ... Putus (reset) kalau ada percobaan EWGF yang telat (jadi WGF biasa).
   var streak = 0, streakEl = document.createElement('div'), streakHide = null;
+  var STREAK_MS = parseFloat(q.get('streak') || '1000');   // jeda maksimal antar EWGF
   streakEl.id = 'streak';
   panel.appendChild(streakEl);
   new Image().src = 'https://tekkenwarehouse.com/wp-content/uploads/2024/02/T_UI_CS_Timer_num.png';   // preload angka
@@ -662,7 +700,8 @@
     void streakEl.getBoundingClientRect();
     streakEl.className += ' show pop';
     clearTimeout(streakHide);
-    streakHide = setTimeout(function () { streakEl.classList.remove('show'); }, 4000);
+    // 1 detik tanpa EWGF berikutnya -> streak putus, hitungan mulai lagi dari X1
+    streakHide = setTimeout(breakStreak, STREAK_MS);
   }
   function breakStreak() {
     if (!streak) return;
@@ -724,17 +763,34 @@
     })(x1, y1, x2, y2, d);
     return out;
   }
-  function bolt(x1, y1, x2, y2, w, depth, list) {
+  // ---------- Warna petir per karakter ----------
+  // tiap palet petir: [cahaya luar, warna tengah, inti]
+  var BLUE   = ['70,90,255',  '120,190,255', '255,255,255'];
+  var GOLD   = ['255,140,0',  '255,205,60',  '255,250,215'];
+  var PURPLE = ['140,30,255', '200,110,255', '250,235,255'];
+  var RED    = ['255,0,30',   '255,70,70',   '255,225,225'];
+  var THEMES = {
+    def:  { bolts: [BLUE], flash: ['150,190,255', '230,240,255'], ring: '140,200,255', gIn: '200,235,255', gOut: '60,120,255' },
+    heihachi: { bolts: [BLUE, GOLD], flash: ['150,190,255', '255,225,140'], ring: '255,205,80', gIn: '255,240,190', gOut: '60,120,255' },
+    reina: { bolts: [PURPLE], flash: ['190,130,255', '240,220,255'], ring: '200,120,255', gIn: '240,210,255', gOut: '130,40,255' },
+    'devil-jin': { bolts: [RED], flash: ['255,90,90', '255,215,215'], ring: '255,70,70', gIn: '255,215,215', gOut: '220,0,30' }
+  };
+  // kazuya & karakter lain = biru (default)
+  function theme() { return THEMES[window.__char] || THEMES.def; }
+  var stormTheme = THEMES.def;
+
+  function bolt(x1, y1, x2, y2, w, depth, list, pal) {
+    pal = pal || BLUE;
     var len = Math.hypot(x2 - x1, y2 - y1);
     var pts = boltPts(x1, y1, x2, y2, Math.max(60, len * 0.35));
-    list.push({ pts: pts, w: w });
+    list.push({ pts: pts, w: w, pal: pal });
     if (depth < 2) {
       var nb = depth === 0 ? 3 : 1;
       for (var i = 0; i < nb; i++) {
         var k = pts[Math.floor(pts.length * rnd(0.2, 0.8))];
         var ang = Math.atan2(y2 - y1, x2 - x1) + rnd(-1.1, 1.1);
         var bl = len * rnd(0.25, 0.5);
-        bolt(k[0], k[1], k[0] + Math.cos(ang) * bl, k[1] + Math.sin(ang) * bl, w * 0.5, depth + 1, list);
+        bolt(k[0], k[1], k[0] + Math.cos(ang) * bl, k[1] + Math.sin(ang) * bl, w * 0.5, depth + 1, list, pal);
       }
     }
   }
@@ -746,15 +802,15 @@
   function drawBolts(list, a) {
     cx.lineCap = 'round'; cx.lineJoin = 'round';
     list.forEach(function (b) {
-      strokePath(b.pts, b.w * 9, 'rgba(70,90,255,' + 0.18 * a + ')');
-      strokePath(b.pts, b.w * 4, 'rgba(120,190,255,' + 0.55 * a + ')');
-      strokePath(b.pts, b.w * 1.6, 'rgba(255,255,255,' + a + ')');
+      strokePath(b.pts, b.w * 9, 'rgba(' + b.pal[0] + ',' + 0.18 * a + ')');
+      strokePath(b.pts, b.w * 4, 'rgba(' + b.pal[1] + ',' + 0.55 * a + ')');
+      strokePath(b.pts, b.w * 1.6, 'rgba(' + b.pal[2] + ',' + a + ')');
     });
   }
 
   // ---------- EWGF: badai petir ----------
   function ewgfStorm() {
-    var now = performance.now();
+    var now = performance.now(), th = stormTheme = theme(), P = th.bolts;
     var targets = [center(RP), center(13), center(15), center(12)];
     // 5 gelombang sambaran yang makin rapat
     [[0, 8], [140, 6], [300, 9], [480, 6], [700, 10]].forEach(function (wv, n) {
@@ -766,18 +822,19 @@
             var x = rnd(-40, W + 40), tx, ty;
             if (i < 2) { var tg = targets[(n + i) % targets.length]; tx = tg[0]; ty = tg[1]; }
             else { tx = x + rnd(-260, 260); ty = rnd(H * 0.55, H + 30); }
-            bolt(x, -20, tx, ty, rnd(2.5, 4.5), 0, list);
+            bolt(x, -20, tx, ty, rnd(2.5, 4.5), 0, list, P[(i + n) % P.length]);
           }
           // busur horizontal menyeberangi panel
           var y = rnd(60, H - 60);
-          bolt(-20, y, W + 20, y + rnd(-120, 120), 2.2, 1, list);
+          bolt(-20, y, W + 20, y + rnd(-120, 120), 2.2, 1, list, P[n % P.length]);
           return list;
         }
       });
       flashes.push({ t: now + wv[0], life: 160, a: n === 0 || n === 4 ? 0.85 : 0.55,
-                     color: n % 2 ? '150,190,255' : '230,240,255' });
+                     color: th.flash[n % 2 ? 0 : 1] });
     });
-    rings.push({ x: center(RP)[0], y: center(RP)[1], t: now + 700, life: 500, r: 520, color: '140,200,255' });
+    rings.push({ x: center(RP)[0], y: center(RP)[1], t: now + 700, life: 500, r: 520, color: th.ring,
+                 gIn: th.gIn, gOut: th.gOut });
     crackleUntil = now + 1300;
     restart(panel, 'quake');
     start();
@@ -834,7 +891,8 @@
         var side = Math.floor(rnd(0, 4)), x, y;
         if (side === 0) { x = rnd(0, W); y = 0; } else if (side === 1) { x = W; y = rnd(0, H); }
         else if (side === 2) { x = rnd(0, W); y = H; } else { x = 0; y = rnd(0, H); }
-        bolt(x, y, x + rnd(-140, 140), y + rnd(-140, 140), 1.2, 2, list);
+        bolt(x, y, x + rnd(-140, 140), y + rnd(-140, 140), 1.2, 2, list,
+             stormTheme.bolts[i % stormTheme.bolts.length]);
       }
       drawBolts(list, rnd(0.4, 0.9));
     }
@@ -847,8 +905,8 @@
       cx.lineWidth = 10 * (1 - p) + 1; cx.strokeStyle = 'rgba(' + r.color + ',' + (1 - p) + ')'; cx.stroke();
       if (age < 120) {
         var g = cx.createRadialGradient(r.x, r.y, 0, r.x, r.y, 160);
-        g.addColorStop(0, 'rgba(200,235,255,' + 0.9 * (1 - age / 120) + ')');
-        g.addColorStop(1, 'rgba(60,120,255,0)');
+        g.addColorStop(0, 'rgba(' + (r.gIn || '200,235,255') + ',' + 0.9 * (1 - age / 120) + ')');
+        g.addColorStop(1, 'rgba(' + (r.gOut || '60,120,255') + ',0)');
         cx.fillStyle = g; cx.fillRect(r.x - 160, r.y - 160, 320, 320);
       }
       return true;
