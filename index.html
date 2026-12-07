@@ -11,18 +11,20 @@
     fit=0       matikan penyesuaian otomatis dan pakai scale=...
     scale=0.5   hanya berlaku bersama fit=0 (1 = 1122x534 px)
     side=auto   arah hadap: auto (dua sisi), 1 (kiri/hadap kanan), 2 (kanan/hadap kiri)
-    rp=3        indeks tombol gamepad untuk "2" (Right Punch). Standar XInput:
+                Riwayat input ditulis untuk hadap kanan, kecuali side=2.
+    lp=2 rp=3 lk=0 rk=1
+                indeks tombol gamepad untuk 1 (LP), 2 (RP), 3 (LK), 4 (RK). Standar XInput:
                 0=A 1=B 2=X 3=Y 4=LB 5=RB 6=LT 7=RT
     jf=10       toleransi just frame dalam milidetik (default 10)
     wgf=0       1 = tampilkan juga notifikasi kalau tombol 2 telat (WGF / Dragunov)
-    stats=0     1 = tampilkan penghitung EWGF / WGF / Dragunov
+    hist=1      0 = sembunyikan riwayat 10 input terakhir (notasi Tekken 8)
 
   Gerakan yang dideteksi:
     EWGF      f,n,d,df:2  (atau f,n,df:2)            -> badai petir
     Dragunov  f,n,f,n,f:2 atau f,n,f:2               -> blue spark
               (tombol 2 di frame yang sama dengan tap maju terakhir)
     bg=0        0 = tanpa gambar background (panel transparan)
-    test=1      mode tes keyboard: panah = arah, I = tombol "2"
+    test=1      mode tes keyboard: panah = arah, U/I/J/K = tombol 1/2/3/4
 -->
 <style>
   html, body { margin: 0; background: transparent; overflow: hidden; }
@@ -88,8 +90,18 @@
   }
   .b.zap { box-shadow: 0 0 18px #3aa0ff, 0 0 40px #5b6cff; border-color: #bfe6ff; }
 
-  #stats { position: absolute; right: 36px; top: 30px; z-index: 5; display: none;
-           font: bold 20px "Segoe UI", sans-serif; color: #cfe8ff; text-shadow: 0 0 6px #000; }
+  /* ---------- Riwayat input (notasi Tekken 8) ---------- */
+  #hist { position: absolute; top: 26px; left: 262px; right: 28px; height: 56px; z-index: 5;
+          display: flex; justify-content: flex-end; align-items: center; gap: 8px; overflow: hidden; }
+  #hist .c { flex-shrink: 0; height: 50px; padding: 0 13px; border-radius: 10px; box-sizing: border-box;
+             background: rgba(10,12,20,0.72); border: 2px solid rgba(255,255,255,0.14);
+             font: bold 24px/46px Consolas, "Courier New", monospace; color: #e8ecf5; white-space: nowrap;
+             text-shadow: 0 1px 2px #000; }
+  #hist .c .k { color: #ffcc00; }
+  #hist .c.jf { border-color: #5fb8ff; box-shadow: 0 0 12px #3a7bff; }
+  #hist .c.jf .k { color: #9fdcff; }
+  #hist .c.new { animation: chipIn 0.18s ease-out; }
+  @keyframes chipIn { from { transform: translateY(-10px) scale(1.15); opacity: 0.2; } to { transform: none; opacity: 1; } }
 </style>
 </head>
 <body>
@@ -97,7 +109,7 @@
   <div id="panel">
     <canvas id="bolts" width="1122" height="534"></canvas>
     <div id="label"><span class="big"></span><span class="small"></span></div>
-    <div id="stats"></div>
+    <div id="hist"></div>
   </div>
 </div>
 <script>
@@ -105,10 +117,13 @@
   var q = new URLSearchParams(location.search);
   var SCALE = parseFloat(q.get('scale') || '1');
   var SIDE = q.get('side') || 'auto';
+  var LP = parseInt(q.get('lp') || '2', 10);         // tombol "1"
   var RP = parseInt(q.get('rp') || '3', 10);         // tombol "2"
+  var LK = parseInt(q.get('lk') || '0', 10);         // tombol "3"
+  var RK = parseInt(q.get('rk') || '1', 10);         // tombol "4"
   var JF_MS = parseFloat(q.get('jf') || '10');       // toleransi just frame
   var SHOW_WGF = q.get('wgf') === '1';
-  var SHOW_STATS = q.get('stats') === '1';
+  var SHOW_HIST = q.get('hist') !== '0';
   var MOTION_MS = 300;                                // batas waktu f,n,(d),df
   var FRAME = 1000 / 60;
 
@@ -160,7 +175,7 @@
   // ---------- Membaca input ----------
   var keys = {};   // mode tes keyboard
   if (q.get('test') === '1') {
-    var KM = { ArrowUp: 12, ArrowDown: 13, ArrowLeft: 14, ArrowRight: 15, KeyI: RP };
+    var KM = { ArrowUp: 12, ArrowDown: 13, ArrowLeft: 14, ArrowRight: 15, KeyU: LP, KeyI: RP, KeyJ: LK, KeyK: RK };
     addEventListener('keydown', function (e) { if (KM[e.code] !== undefined) { keys[KM[e.code]] = true; e.preventDefault(); } });
     addEventListener('keyup',   function (e) { if (KM[e.code] !== undefined) { keys[KM[e.code]] = false; e.preventDefault(); } });
   }
@@ -208,7 +223,6 @@
   var lastEnd = { ewgf: { true: null, false: null }, drag: { true: null, false: null } };
   var lastRP = null;                             // waktu tombol 2 ditekan
   var prevPressed = {};
-  var stats = { ewgf: 0, wgf: 0, drag: 0, dragLate: 0 };
 
   function ewgfMotion(h) {
     // h berakhir dengan entry dir 3 (baru saja masuk df)
@@ -245,11 +259,57 @@
     }
   }
 
+  // ---------- Riwayat input (notasi Tekken 8) ----------
+  var NOTE_RIGHT = SIDE !== '2';                 // notasi ditulis untuk hadap kanan
+  var DIR_NAME = { 1: 'd/b', 2: 'd', 3: 'd/f', 4: 'b', 5: 'n', 6: 'f', 7: 'u/b', 8: 'u', 9: 'u/f' };
+  var ATK = [[LP, 1], [RP, 2], [LK, 3], [RK, 4]];
+  var MERGE_MS = 34;                             // input dalam ~2 frame digabung jadi satu (d/f+2, 1+2)
+  var histEl = document.getElementById('hist');
+  if (!SHOW_HIST) histEl.style.display = 'none';
+  var entries = [], noteDir = 5;
+
+  function pushEntry(e) { entries.push(e); if (entries.length > 10) entries.shift(); renderHist(true); }
+  function noteInput(p, prev, now) {
+    var nd = numpad(p, NOTE_RIGHT);
+    if (nd !== noteDir) {
+      noteDir = nd;
+      pushEntry({ dir: DIR_NAME[nd], btns: [], t: now, jf: false });
+    }
+    var nb = [];
+    ATK.forEach(function (a) { if (p[a[0]] && !prev[a[0]]) nb.push(a[1]); });
+    if (!nb.length) return;
+    var last = entries[entries.length - 1];
+    if (last && now - last.t <= MERGE_MS && last.dir !== 'n' &&
+        (last.btns.length || last.dir === DIR_NAME[nd])) {
+      nb.forEach(function (b) { if (last.btns.indexOf(b) < 0) last.btns.push(b); });
+      last.btns.sort();
+      last.t = now;
+      renderHist(false);
+    } else {
+      pushEntry({ dir: nd === 5 ? '' : DIR_NAME[nd], btns: nb, t: now, jf: false });
+    }
+  }
+  function markJF() {
+    for (var i = entries.length - 1; i >= 0; i--) {
+      if (entries[i].btns.indexOf(2) >= 0) { entries[i].jf = true; renderHist(false); return; }
+    }
+  }
+  function renderHist(isNew) {
+    var html = entries.map(function (e, i) {
+      var txt = e.dir;
+      if (e.btns.length) txt += (e.dir ? (e.jf ? ':' : '+') : '') + '<span class="k">' + e.btns.join('+') + '</span>';
+      var cls = 'c' + (e.jf ? ' jf' : '') + (isNew && i === entries.length - 1 ? ' new' : '');
+      return '<div class="' + cls + '">' + txt + '</div>';
+    }).join('');
+    histEl.innerHTML = html;
+  }
+
   function tick() {
     var s = readPad(), p = s.pressed, now = s.t;
 
     // tampilan tombol
     for (var idx in els) els[idx].classList.toggle('on', !!p[idx]);
+    noteInput(p, prevPressed, now);
 
     var rpDown = p[RP] && !prevPressed[RP];
     if (rpDown) lastRP = now;
@@ -276,31 +336,22 @@
 
   // ---------- Animasi ----------
   var label = document.getElementById('label');
-  var statsEl = document.getElementById('stats');
-  if (SHOW_STATS) statsEl.style.display = 'block';
 
   function restart(el, cls) { el.classList.remove(cls); void el.getBoundingClientRect(); el.classList.add(cls); }
 
   function fire(kind, dt, variant) {
     var f = Math.round(Math.abs(dt) / FRAME);
     if (kind === 'drag') {
-      stats.drag++;
-      blueSpark();
+      markJF(); blueSpark();
     } else if (kind === 'ewgf') {
-      stats.ewgf++;
-      ewgfStorm();
+      markJF(); ewgfStorm();
     } else if (SHOW_WGF) {
       // notifikasi kecil kalau telat (hanya jika wgf=1)
-      if (kind === 'dragLate') stats.dragLate++; else stats.wgf++;
       label.classList.add('wgf');
       label.querySelector('.big').textContent = kind === 'dragLate' ? variant.replace(':', ',') : 'WGF';
       label.querySelector('.small').textContent = 'telat ' + Math.max(f, 1) + ' frame';
       restart(label, 'go');
-    } else {
-      if (kind === 'dragLate') stats.dragLate++; else stats.wgf++;
     }
-    statsEl.textContent = 'EWGF ' + stats.ewgf + '  |  WGF ' + stats.wgf +
-                          '  |  DRAG JF ' + stats.drag + '/' + (stats.drag + stats.dragLate);
     window.__lastFire = { kind: kind, dt: dt, variant: variant };
   }
 
