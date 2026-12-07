@@ -5,7 +5,7 @@
 <title>U16 Overlay + EWGF</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=block">
 <!--
-  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 15.
+  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 16.
 
   Parameter URL (opsional, gabungkan dengan &):
     (ukuran)    overlay otomatis menyesuaikan ukuran Browser Source (rasio 1122:534).
@@ -18,7 +18,7 @@
                 0=A 1=B 2=X 3=Y 4=LB 5=RB 6=LT 7=RT
     jf=14       toleransi just frame dalam milidetik (default 14; 1 frame = 16,7)
     seen=8      arah yang ditahan kurang dari ini (ms) dianggap tidak terbaca game
-    streak=1000 counter EWGF putus kalau tidak ada EWGF lagi selama ini (ms)
+    streak=2000 counter EWGF putus kalau tidak ada EWGF lagi selama ini (ms)
     wgf=0       1 = tampilkan juga notifikasi kalau tombol 2 telat (WGF / Dragunov)
     hist=1      0 = sembunyikan riwayat 10 input terakhir (ikon notasi Tekken 8, dimuat dari tekkenwarehouse.com)
 
@@ -138,17 +138,19 @@
   #shade { position: absolute; inset: 0; z-index: 1; display: none; background: rgba(0,0,0,0.35); pointer-events: none; }
 
   /* ---------- Counter streak EWGF ---------- */
-  /* angka pakai sprite angka TEKKEN 8 (T_UI_CS_Timer_num: 10 digit x 160x200 px) */
-  #streak { position: absolute; left: 0; right: 0; top: 180px; height: 170px; z-index: 5; pointer-events: none; opacity: 0;
-            display: flex; justify-content: center; align-items: flex-end; gap: 0;
+  /* font brush ala nama karakter TEKKEN 8 (goresan kuas, miring, sapuan merah di belakang) */
+  #streak { position: absolute; left: 0; right: 0; top: 170px; height: 190px; z-index: 5; pointer-events: none; opacity: 0;
+            display: flex; justify-content: center; align-items: center; gap: 0;
             transform-origin: 50% 60%; transition: opacity 0.4s;
             filter: drop-shadow(0 0 6px #7fd0ff) drop-shadow(0 0 18px #3a7bff) drop-shadow(0 4px 4px rgba(0,0,0,0.8)); }
-  #streak .x { font: italic 900 120px/1 "Impact", "Arial Black", sans-serif; margin: 0 4px 16px 0; transform: skewX(-8deg);
-               color: transparent; -webkit-background-clip: text; background-clip: text;
-               background-image: linear-gradient(#ffffff, #e3e8ee 45%, #9aa3ad 55%, #f4f7fa); }
-  #streak .sd { display: inline-block; width: 136px; height: 170px; margin: 0 -14px;
-                background: url("https://tekkenwarehouse.com/wp-content/uploads/2024/02/T_UI_CS_Timer_num.png") no-repeat;
-                background-size: 1360px 170px; }
+  #streak .bw { position: relative; display: inline-block; transform: rotate(-5deg) skewX(-6deg);
+                font-family: "Permanent Marker", "Impact", sans-serif; line-height: 1; white-space: nowrap; }
+  /* lapisan sapuan kuas merah, digeser sedikit seperti cap kuas ganda */
+  #streak .ly { display: inline-flex; align-items: baseline; }
+  #streak .red { position: absolute; left: 9px; top: 8px; color: #e0102f; -webkit-text-stroke: 12px #e0102f; }
+  #streak .top { position: relative; color: #fff; -webkit-text-stroke: 2px #fff; }
+  #streak .bx { font-size: 150px; margin-right: 10px; }
+  #streak .bn { font-size: 230px; }
   #streak.show { opacity: 1; }
   #streak.lv2 { filter: drop-shadow(0 0 6px #ffe07a) drop-shadow(0 0 20px #ffae00) drop-shadow(0 4px 4px rgba(0,0,0,0.8)); }
   #streak.lv3 { filter: drop-shadow(0 0 6px #ffb3ff) drop-shadow(0 0 22px #b02cff) drop-shadow(0 4px 4px rgba(0,0,0,0.8)); }
@@ -687,20 +689,18 @@
   // ---------- Counter streak EWGF ----------
   // Tiap EWGF berhasil: X1, X2, X3, ... Putus (reset) kalau ada percobaan EWGF yang telat (jadi WGF biasa).
   var streak = 0, streakEl = document.createElement('div'), streakHide = null;
-  var STREAK_MS = parseFloat(q.get('streak') || '1000');   // jeda maksimal antar EWGF
+  var STREAK_MS = parseFloat(q.get('streak') || '2000');   // jeda maksimal antar EWGF
   streakEl.id = 'streak';
   panel.appendChild(streakEl);
-  new Image().src = 'https://tekkenwarehouse.com/wp-content/uploads/2024/02/T_UI_CS_Timer_num.png';   // preload angka
   function bumpStreak() {
     streak++;
-    streakEl.innerHTML = '<span class="x">X</span>' + String(streak).split('').map(function (d) {
-      return '<span class="sd" style="background-position:-' + (d * 136) + 'px 0"></span>';
-    }).join('');
+    var t = '<span class="bx">X</span><span class="bn">' + streak + '</span>';
+    streakEl.innerHTML = '<span class="bw"><span class="ly red">' + t + '</span><span class="ly top">' + t + '</span></span>';
     streakEl.className = streak >= 10 ? 'lv3' : streak >= 5 ? 'lv2' : 'lv1';
     void streakEl.getBoundingClientRect();
     streakEl.className += ' show pop';
     clearTimeout(streakHide);
-    // 1 detik tanpa EWGF berikutnya -> streak putus, hitungan mulai lagi dari X1
+    // 2 detik tanpa EWGF berikutnya -> streak putus, hitungan mulai lagi dari X1
     streakHide = setTimeout(breakStreak, STREAK_MS);
   }
   function breakStreak() {
