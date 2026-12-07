@@ -5,7 +5,7 @@
 <title>U16 Overlay + EWGF</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=block">
 <!--
-  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 18.
+  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 19.
 
   Parameter URL (opsional, gabungkan dengan &):
     (ukuran)    overlay otomatis menyesuaikan ukuran Browser Source (rasio 1122:534).
@@ -16,7 +16,7 @@
     lp=2 rp=3 lk=0 rk=1
                 indeks tombol gamepad untuk 1 (LP), 2 (RP), 3 (LK), 4 (RK). Standar XInput:
                 0=A 1=B 2=X 3=Y 4=LB 5=RB 6=LT 7=RT
-    jf=8        toleransi just frame df & tombol dalam ms (default 8 = setengah frame; 1 frame = 16,7)
+    jf=12       toleransi just frame df & tombol dalam ms (default 12; 1 frame = 16,7)
     motion=400  batas waktu gerakan f,n,(d),df dalam ms
     seen=8      arah yang ditahan kurang dari ini (ms) dianggap tidak terbaca game
     streak=2000 counter EWGF putus kalau tidak ada EWGF lagi selama ini (ms)
@@ -206,9 +206,9 @@
   var LK = parseInt(q.get('lk') || '0', 10);         // tombol "3"
   var RK = parseInt(q.get('rk') || '1', 10);         // tombol "4"
   // Just frame: tombol harus di frame yang SAMA dengan frame pertama df (0 frame toleransi).
-  // Batas frame game tidak diketahui overlay; selisih <= 8 ms (setengah frame) berarti
-  // kemungkinan besar (>50%) keduanya jatuh di frame yang sama.
-  var JF_MS = parseFloat(q.get('jf') || '8');
+  // Batas frame game tidak diketahui overlay; selisih <= 12 ms masih cukup mungkin jatuh di
+  // frame yang sama (sedikit dilonggarkan supaya EWGF asli tidak terlewat).
+  var JF_MS = parseFloat(q.get('jf') || '12');
   var SHOW_WGF = q.get('wgf') === '1';
   var SHOW_HIST = q.get('hist') !== '0';
   var MOTION_MS = parseFloat(q.get('motion') || '400'); // batas waktu f,n,(d),df (~24 frame, longgar)
