@@ -5,7 +5,7 @@
 <title>U16 Overlay + EWGF</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=block">
 <!--
-  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 29.
+  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 30.
 
   Parameter URL (opsional, gabungkan dengan &):
     (ukuran)    overlay otomatis menyesuaikan ukuran Browser Source (rasio 1122:534).
@@ -50,6 +50,9 @@
       #15161a;
   }
   #full.nobg { display: none; }
+  /* intro GIF Dragunov (di atas background, di bawah tombol) */
+  #intro { position: absolute; inset: 0; z-index: 5; display: none; pointer-events: none; background: #000; transform-origin: 50% 40%; }
+  #intro img, #intro canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
   /* Tombol 3D: kubah mengilap dengan dinding samping (--d = tinggi tombol).
      Saat ditekan tombol turun dan dindingnya mengecil. */
   .b {
@@ -706,6 +709,52 @@
   full.appendChild(charImg);
   full.appendChild(shade);
 
+  // ---------- Intro Dragunov ----------
+  // Setelah Dragunov dipilih di character picker: GIF diputar sekali layar penuh (di belakang tombol),
+  // frame terakhir dibekukan lalu memudar halus ke background semula.
+  // intro=0 mematikan, introsrc= ganti file GIF, introms= durasi GIF (ms), introfade= lama transisi (ms)
+  var INTRO_ON = q.get('intro') !== '0';
+  var INTRO_SRC = q.get('introsrc') || 'dragunov-intro.gif';
+  var INTRO_MS = parseFloat(q.get('introms') || '2190');
+  var INTRO_FADE = parseFloat(q.get('introfade') || '1300');
+  var intro = document.createElement('div'); intro.id = 'intro';
+  full.appendChild(intro);
+  var introBlob = null, introTimers = [], introUrl = null;
+  if (INTRO_ON) {
+    try { fetch(INTRO_SRC).then(function (r) { return r.ok ? r.blob() : null; }).then(function (b) { introBlob = b; }).catch(function () {}); } catch (e) {}
+  }
+  function stopIntro() {
+    introTimers.forEach(clearTimeout); introTimers = [];
+    if (intro.getAnimations) intro.getAnimations().forEach(function (a) { a.cancel(); });
+    intro.style.display = 'none'; intro.innerHTML = '';
+    if (introUrl) { URL.revokeObjectURL(introUrl); introUrl = null; }
+  }
+  function playIntro() {
+    stopIntro();
+    if (!INTRO_ON) return;
+    // URL blob baru tiap kali supaya GIF selalu mulai dari frame pertama
+    var src = introBlob ? (introUrl = URL.createObjectURL(introBlob)) : INTRO_SRC + '?r=' + Date.now();
+    var img = new Image();
+    img.onerror = stopIntro;
+    img.onload = function () {
+      intro.appendChild(img); intro.style.display = 'block';
+      intro.animate([{ opacity: 0, transform: 'scale(1.04)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 220, easing: 'ease-out' });
+      introTimers.push(setTimeout(function () {
+        // bekukan frame terakhir supaya GIF tidak mengulang saat memudar
+        var cv = document.createElement('canvas'); cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+        try { cv.getContext('2d').drawImage(img, 0, 0); intro.replaceChild(cv, img); } catch (e) {}
+        intro.animate([
+          { opacity: 1, transform: 'scale(1)', filter: 'blur(0px) brightness(1)' },
+          { opacity: 0.85, transform: 'scale(1.03)', filter: 'blur(1px) brightness(1.15)', offset: 0.3 },
+          { opacity: 0, transform: 'scale(1.08)', filter: 'blur(8px) brightness(1.4)' }
+        ], { duration: INTRO_FADE, easing: 'ease-in-out', fill: 'forwards' });
+        introTimers.push(setTimeout(stopIntro, INTRO_FADE + 50));
+      }, Math.max(200, INTRO_MS - 70)));
+    };
+    img.src = src;
+  }
+  window.__intro = playIntro;
+
   function applyChar(slug, announce) {
     if (q.get('bg') === '0') return;
     if (!CHARS[slug]) {
@@ -728,6 +777,7 @@
     if (announce) showPick(nameHtml(slug), 'done');
     window.__char = slug;
     panel.classList.toggle('ice', slug === 'dragunov');   // tombol bertema es untuk Dragunov
+    if (slug === 'dragunov' && announce) playIntro(); else stopIntro();
     if (slug === 'dragunov') {
       // tiap tombol menampilkan potongan pecahan es yang berbeda + kilau yang tidak serempak
       var n = 0;
