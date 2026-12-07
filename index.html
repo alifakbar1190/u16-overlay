@@ -42,20 +42,38 @@
       #15161a;
   }
   #full.nobg { display: none; }
+  /* Tombol 3D: kubah mengilap dengan dinding samping (--d = tinggi tombol).
+     Saat ditekan tombol turun dan dindingnya mengecil. */
   .b {
-    position: absolute; width: 100px; height: 100px; border-radius: 50%;
-    background: #33353d; border: 4px solid #4a4d57; box-sizing: border-box;
-    color: #9aa0ad; font: bold 26px/92px "Segoe UI", sans-serif; text-align: center;
-    z-index: 2;
+    --hi: #767b88; --mid: #3b3e47; --lo: #1f2126; --rim: #15161a; --glow: transparent; --d: 8px;
+    position: absolute; width: 100px; height: 100px; border-radius: 50%; box-sizing: border-box;
+    border: 2px solid rgba(255,255,255,0.10);
+    background:
+      radial-gradient(ellipse 55% 38% at 50% 22%, rgba(255,255,255,0.45), rgba(255,255,255,0) 70%),
+      radial-gradient(circle at 50% 35%, var(--hi), var(--mid) 55%, var(--lo) 100%);
+    box-shadow:
+      0 var(--d) 0 var(--rim),
+      0 calc(var(--d) + 6px) 14px rgba(0,0,0,0.6),
+      inset 0 -6px 10px rgba(0,0,0,0.35),
+      0 0 30px var(--glow);
+    z-index: 2; transition: transform 40ms linear, box-shadow 40ms linear;
   }
-  .b.s { width: 80px; height: 80px; line-height: 72px; font-size: 20px; }
-  .b.t { width: 56px; height: 56px; line-height: 48px; font-size: 13px; }
+  .b.s { width: 80px; height: 80px; --d: 7px; }
+  .b.t { width: 56px; height: 56px; --d: 5px; }
+  .b.on {
+    transform: translateY(calc(var(--d) - 2px));
+    box-shadow:
+      0 2px 0 var(--rim),
+      0 4px 8px rgba(0,0,0,0.6),
+      inset 0 -4px 8px rgba(0,0,0,0.3),
+      0 0 26px var(--glow);
+  }
   /* warna saat ditekan: Y kuning, X biru, A hijau, B merah, lainnya putih */
-  .b.on { background: #ffffff; border-color: #ffffff; color: #15161a; }
-  .b.k3.on { background: #ffcc00; border-color: #fff1a8; }
-  .b.k2.on { background: #1e88ff; border-color: #a8d2ff; }
-  .b.k0.on { background: #22c55e; border-color: #b4f5cb; }
-  .b.k1.on { background: #ef3340; border-color: #ffb3b8; }
+  .b.on       { --hi: #ffffff; --mid: #e9ecf2; --lo: #a7acb8; --rim: #6b707c; --glow: rgba(255,255,255,0.55); }
+  .b.k3.on    { --hi: #fff6b8; --mid: #ffcc00; --lo: #c79200; --rim: #7a5800; --glow: rgba(255,204,0,0.7); }
+  .b.k2.on    { --hi: #b8dcff; --mid: #1e88ff; --lo: #0b56b8; --rim: #06306a; --glow: rgba(30,136,255,0.7); }
+  .b.k0.on    { --hi: #b9f7cf; --mid: #22c55e; --lo: #14843d; --rim: #0a4a21; --glow: rgba(34,197,94,0.7); }
+  .b.k1.on    { --hi: #ffc0c4; --mid: #ef3340; --lo: #a3161f; --rim: #5c0b10; --glow: rgba(239,51,64,0.7); }
   /* nama tanpa aset: huruf kuas pink ala nama intro TEKKEN 8 */
   .tname { font-family: "Permanent Marker", "Impact", sans-serif; text-transform: uppercase; color: #ff2a63;
            transform: rotate(-4deg); display: inline-block; filter: drop-shadow(0 0 12px rgba(255,40,100,0.55)); }
@@ -101,7 +119,7 @@
     70% { transform: translate(-5px, 4px); }    80% { transform: translate(4px,-3px); }
     90% { transform: translate(-2px, 2px); }
   }
-  .b.zap { box-shadow: 0 0 18px #3aa0ff, 0 0 40px #5b6cff; border-color: #bfe6ff; }
+  .b.zap { --glow: #3aa0ff; border-color: #bfe6ff; }
 
   /* ---------- Background karakter ---------- */
   #bgblur { position: absolute; inset: -15%; display: none; background: center / cover no-repeat;
