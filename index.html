@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=block">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@800;900&display=block">
 <!--
-  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 34.
+  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 35.
 
   Parameter URL (opsional, gabungkan dengan &):
     (ukuran)    overlay otomatis menyesuaikan ukuran Browser Source (rasio 1122:534).
@@ -224,8 +224,16 @@
   /* nama karakter raksasa di belakang karakter (di atas background, di bawah gambar karakter) */
   #bgname { position: absolute; left: 50%; top: 40%; transform: translate(-50%,-50%); display: none; pointer-events: none;
     opacity: 0.8; white-space: nowrap; filter: drop-shadow(0 0 40px rgba(255,40,100,0.35)); }
-  #bgname img { display: block; width: 94vw; max-height: 78vh; object-fit: contain; }
-  #bgname .tname { font-size: 20vw; line-height: 1; }
+  /* gambar nama punya ruang kosong di sekelilingnya: dibuat ~112vw supaya tulisannya memenuhi layar */
+  #bgname img { display: block; width: 112vw; max-width: none; height: auto; }
+  #bgname .tname { font-size: 24vw; line-height: 1; }
+  /* efek benturan saat nama menghantam ke belakang karakter */
+  .namefx { position: absolute; inset: 0; pointer-events: none; opacity: 0;
+    background: radial-gradient(ellipse 55% 45% at 50% 42%, rgba(255,70,120,0.85), rgba(255,40,100,0.25) 45%, rgba(255,40,100,0) 72%); }
+  .namering { position: absolute; left: 50%; top: 42%; width: 40vh; height: 40vh; margin: -20vh 0 0 -20vh; border-radius: 50%;
+    border: 0.8vh solid rgba(255,150,185,0.95); box-shadow: 0 0 5vh rgba(255,40,100,0.9), inset 0 0 4vh rgba(255,40,100,0.6); opacity: 0; }
+  .namestreak { position: absolute; left: -10%; width: 120%; height: 0.6vh; top: 42%; opacity: 0;
+    background: linear-gradient(90deg, transparent, #ff3d6e 25%, #fff 50%, #ff3d6e 75%, transparent); box-shadow: 0 0 3vh rgba(255,40,100,0.9); }
   #shade { position: absolute; inset: 0; z-index: 1; display: none; background: rgba(0,0,0,0.35); pointer-events: none; }
 
   /* ---------- Counter streak EWGF ---------- */
@@ -935,7 +943,8 @@
     if (!slug || q.get('bgname') === '0') { bgName.style.display = 'none'; bgName.innerHTML = ''; return; }
     bgName.innerHTML = bgNameHtml(slug); bgName.style.display = 'block';
   }
-  // setelah dipilih: nama di tengah layar terbang mengecil ke belakang karakter dan menetap jadi background
+  // setelah dipilih: nama di depan "ditarik" dulu ke arah kamera, lalu dihantam ke belakang karakter,
+  // membesar memenuhi layar dengan benturan (kilatan, gelombang kejut, guncangan) dan menetap jadi background
   function nameToBg(slug) {
     setBgName(null);
     if (q.get('bgname') === '0') return;
@@ -944,23 +953,48 @@
       var r1 = src ? src.getBoundingClientRect() : null;
       setBgName(slug);
       var r2 = bgName.getBoundingClientRect();
-      var from = 'translate(-50%,-50%) scale(0.4)';
+      var T = 'translate(-50%,-50%) ';
+      var from = T + 'scale(0.3)', s = 0.3, mv = '';
       if (r1 && r1.width && r2.width) {
         var dx = (r1.left + r1.width / 2) - (r2.left + r2.width / 2), dy = (r1.top + r1.height / 2) - (r2.top + r2.height / 2);
-        from = 'translate(-50%,-50%) translate(' + dx + 'px,' + dy + 'px) scale(' + (r1.width / r2.width) + ')';
+        s = r1.width / r2.width; mv = 'translate(' + dx + 'px,' + dy + 'px) ';
+        from = T + mv + 'scale(' + s + ')';
       }
+      var D = 1400;
       bgName.animate([
-        { transform: from, opacity: 1, filter: 'brightness(1.6) drop-shadow(0 0 30px rgba(255,40,100,0.9))' },
-        { transform: 'translate(-50%,-50%) scale(1.08)', opacity: 0.9, offset: 0.7 },
-        { transform: 'translate(-50%,-50%) scale(1)', opacity: 0.8, filter: 'brightness(1) drop-shadow(0 0 40px rgba(255,40,100,0.35))' }
-      ], { duration: 1000, easing: 'cubic-bezier(.55,0,.2,1)' });
-      // nama di depan menghilang bersamaan
+        { transform: from, opacity: 1, filter: 'brightness(1.4) blur(0px)' },
+        { transform: T + mv + 'scale(' + (s * 0.82) + ') rotate(-2deg)', opacity: 1, filter: 'brightness(2.2) blur(0px)', offset: 0.18 },   // tarikan
+        { transform: T + 'scale(1.32) rotate(1deg)', opacity: 1, filter: 'brightness(2.6) blur(7px)', offset: 0.42 },                         // hantaman
+        { transform: T + 'scale(0.95) rotate(0deg)', opacity: 0.95, filter: 'brightness(1.4) blur(0px)', offset: 0.62 },
+        { transform: T + 'scale(1.03)', opacity: 0.85, offset: 0.8 },
+        { transform: T + 'scale(1)', opacity: 0.8, filter: 'brightness(1) blur(0px)' }
+      ], { duration: D, easing: 'cubic-bezier(.5,0,.25,1)' });
+
+      // efek benturan di belakang karakter, tepat saat nama menghantam
+      var hit = D * 0.42;
+      var fx = document.createElement('div'); fx.className = 'namefx';
+      var ring = document.createElement('div'); ring.className = 'namering';
+      var st = document.createElement('div'); st.className = 'namestreak';
+      [fx, ring, st].forEach(function (el) { full.insertBefore(el, charImg); });
+      fx.animate([{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 0 }], { duration: 700, delay: hit - 80, easing: 'ease-out' });
+      ring.animate([{ opacity: 1, transform: 'scale(0.4)' }, { opacity: 0, transform: 'scale(5)' }], { duration: 750, delay: hit, easing: 'cubic-bezier(.1,.7,.3,1)', fill: 'backwards' });
+      st.animate([{ opacity: 1, transform: 'scaleX(0) rotate(-6deg)' }, { opacity: 1, transform: 'scaleX(1) rotate(-6deg)', offset: 0.4 }, { opacity: 0, transform: 'scaleX(1) scaleY(3) rotate(-6deg)' }],
+                 { duration: 500, delay: hit - 40, easing: 'ease-out', fill: 'backwards' });
+      // guncangan layar (sedikit diperbesar supaya tepi layar tidak terlihat kosong)
+      full.animate([
+        { transform: 'scale(1.03) translate(0,0)' }, { transform: 'scale(1.03) translate(-14px,9px)' }, { transform: 'scale(1.03) translate(12px,-8px)' },
+        { transform: 'scale(1.03) translate(-8px,-6px)' }, { transform: 'scale(1.03) translate(6px,5px)' }, { transform: 'scale(1.02) translate(-3px,2px)' },
+        { transform: 'scale(1) translate(0,0)' }
+      ], { duration: 480, delay: hit, easing: 'ease-out' });
+      setTimeout(function () { fx.remove(); ring.remove(); st.remove(); }, hit + 900);
+
+      // nama di depan mundur & menghilang bersamaan dengan tarikan
       clearTimeout(pickTimer);
-      pickEl.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(0.85)' }], { duration: 350, easing: 'ease-in', fill: 'forwards' })
+      pickEl.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0.6, transform: 'scale(0.85)', offset: 0.5 }, { opacity: 0, transform: 'scale(0.6)' }],
+                     { duration: 380, easing: 'ease-in', fill: 'forwards' })
         .onfinish = function () { pickEl.className = ''; pickEl.getAnimations().forEach(function (a) { a.cancel(); }); };
     }, 1000);
   }
-
   var TIME_IMG = '<img class="time" src="' + TW + '2024/02/T_UI_GM_Time_alp.png" alt="">';
   for (var sl in NAME_CODE) new Image().src = nameUrl(sl);   // preload
   new Image().src = TW + '2024/02/T_UI_GM_Time_alp.png';
