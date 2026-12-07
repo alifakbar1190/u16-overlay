@@ -73,6 +73,54 @@ public static class U16Bridge {
     }
   }
 
+  // Halaman overlay ikut disajikan dari bridge (http://127.0.0.1:8765/), diambil dari GitHub Pages.
+  // Dengan begitu overlay dan bridge berada di alamat yang sama, sehingga browser tidak memblokir koneksinya.
+  const string SITE = "https://alifakbar1190.github.io/u16-overlay";
+  static readonly Dictionary<string, Tuple<DateTime, byte[]>> cache = new Dictionary<string, Tuple<DateTime, byte[]>>();
+
+  static void ServeHttp(NetworkStream s, string req) {
+    string path = "/";
+    var m = Regex.Match(req, "^GET\\s+(\\S+)");
+    if (m.Success) path = m.Groups[1].Value;
+    int qi = path.IndexOf('?'); if (qi >= 0) path = path.Substring(0, qi);
+    if (path == "" || path == "/" || path == "/index.html") path = "/";
+    string type = "application/octet-stream";
+    string low = path.ToLowerInvariant();
+    if (path == "/" || low.EndsWith(".html")) type = "text/html; charset=utf-8";
+    else if (low.EndsWith(".gif")) type = "image/gif";
+    else if (low.EndsWith(".png")) type = "image/png";
+    else if (low.EndsWith(".jpg") || low.EndsWith(".jpeg")) type = "image/jpeg";
+    else if (low.EndsWith(".css")) type = "text/css";
+    else if (low.EndsWith(".js")) type = "text/javascript";
+    else if (low.EndsWith(".ico")) { Reply(s, "404 Not Found", "text/plain", new byte[0]); return; }
+    byte[] body = null;
+    lock (cache) {
+      Tuple<DateTime, byte[]> hit;
+      if (cache.TryGetValue(path, out hit) && (DateTime.Now - hit.Item1).TotalMinutes < 5) body = hit.Item2;
+    }
+    if (body == null) {
+      try {
+        using (var wc = new WebClient()) {
+          wc.Headers[HttpRequestHeader.CacheControl] = "no-cache";
+          body = wc.DownloadData(SITE + path + "?nc=" + DateTime.Now.Ticks);
+        }
+        lock (cache) cache[path] = Tuple.Create(DateTime.Now, body);
+      } catch (Exception e) {
+        lock (cache) { Tuple<DateTime, byte[]> old; if (cache.TryGetValue(path, out old)) body = old.Item2; }
+        if (body == null) { Reply(s, "502 Bad Gateway", "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("Gagal mengambil overlay dari GitHub: " + e.Message)); return; }
+      }
+    }
+    Reply(s, "200 OK", type, body);
+  }
+
+  static void Reply(NetworkStream s, string status, string type, byte[] body) {
+    var head = Encoding.ASCII.GetBytes("HTTP/1.1 " + status + "\r\nContent-Type: " + type + "\r\nContent-Length: " + body.Length +
+      "\r\nCache-Control: no-cache\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n");
+    s.Write(head, 0, head.Length);
+    if (body.Length > 0) s.Write(body, 0, body.Length);
+    s.Flush();
+  }
+
   static void Serve(TcpClient c) {
     NetworkStream s = null;
     try {
@@ -84,10 +132,7 @@ public static class U16Bridge {
         sb.Append(Encoding.ASCII.GetString(buf, 0, n));
       }
       var km = Regex.Match(sb.ToString(), "Sec-WebSocket-Key:\\s*(\\S+)", RegexOptions.IgnoreCase);
-      if (!km.Success) {
-        var ok = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\nU16 Bridge aktif");
-        s.Write(ok, 0, ok.Length); c.Close(); return;
-      }
+      if (!km.Success) { ServeHttp(s, sb.ToString()); c.Close(); return; }
       string accept;
       using (var sha = SHA1.Create())
         accept = Convert.ToBase64String(sha.ComputeHash(Encoding.ASCII.GetBytes(km.Groups[1].Value + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")));
@@ -104,10 +149,13 @@ public static class U16Bridge {
 
   public static void Run(int port) {
     timeBeginPeriod(1);
+    ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;   // TLS 1.2 untuk GitHub
     var l = new TcpListener(IPAddress.Loopback, port);
     l.Start();
     new Thread(() => { while (true) { var c = l.AcceptTcpClient(); new Thread(() => Serve(c)) { IsBackground = true }.Start(); } }) { IsBackground = true }.Start();
     Console.WriteLine("U16 Bridge berjalan di ws://127.0.0.1:" + port + "  (jangan tutup jendela ini selama live)");
+    Console.WriteLine("URL overlay untuk TikTok LIVE Studio:  http://127.0.0.1:" + port + "/");
+    Console.WriteLine("  (parameter tetap bisa ditambah, misal http://127.0.0.1:" + port + "/?char=kazuya)");
     Console.WriteLine("Pastikan U16 dalam mode XInput.");
     int pad = -1, last = -1; long nextScan = 0;
     while (true) {
