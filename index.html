@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=block">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@800;900&display=block">
 <!--
-  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 37.
+  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 38.
 
   Parameter URL (opsional, gabungkan dengan &):
     (ukuran)    overlay otomatis menyesuaikan ukuran Browser Source (rasio 1122:534).
@@ -1046,10 +1046,12 @@
     pickEl.className = state;
     if (state === 'done') pickTimer = setTimeout(function () { pickEl.className = ''; }, 2000);
   }
-  // peta grid kecil: posisi kursor overlay, untuk dicocokkan dengan kursor di game
+  // peta grid kecil (posisi kursor). Disembunyikan; map=1 di URL untuk menampilkan.
+  var SHOW_MAP = q.get('map') === '1';
   var pickMap = document.createElement('div'); pickMap.id = 'pickmap';
   panel.appendChild(pickMap);
   function renderMap() {
+    if (!SHOW_MAP) return;
     var h = '<div class="pm-title">' + (gridMode === 'quick' ? 'QUICK SELECT' : 'CHARACTER SELECT') + '</div>';
     for (var r = 0; r < GRID.length; r++) {
       h += '<div class="pm-row">';
