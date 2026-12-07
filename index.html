@@ -5,7 +5,7 @@
 <title>U16 Overlay + EWGF</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=block">
 <!--
-  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 20.
+  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 21.
 
   Parameter URL (opsional, gabungkan dengan &):
     (ukuran)    overlay otomatis menyesuaikan ukuran Browser Source (rasio 1122:534).
@@ -25,7 +25,7 @@
 
   Gerakan yang dideteksi:
     EWGF      f,n,d,df:2 atau f,n,df:2 (Heihachi: juga :1) -> badai petir
-    Dragunov  f,n,f,n,f:2 atau f,n,f:2 (hanya saat karakter Dragunov) -> blue spark
+    Dragunov  f,n,f,n,f:2 atau f,n,f:2, dan FC df:4 (hanya saat karakter Dragunov) -> blue spark
               (tombol 2 di frame yang sama dengan tap maju terakhir)
     bg=0        0 = tanpa gambar background (panel transparan)
     char=slug   karakter awal, mis. char=dragunov (lihat daftar CHARS). Tanpa ini: pilihan terakhir.
@@ -321,12 +321,16 @@
   // ---------- Deteksi gerakan ----------
   // EWGF     : 6 (f) -> 5 (n) -> [2 (d)] -> 3 (df), tombol 2 di frame yang sama dengan masuknya df.
   // Dragunov : 6 -> 5 -> 6 [-> 5 -> 6], tombol 2 di frame yang sama dengan tap maju terakhir.
-  var DRAG_MS = 450;                             // batas waktu f,f,f
+  // Dragunov FC df+4: jongkok penuh (tahan d/db/df minimal FC_MS) lalu masuk df, tombol 4 di frame yang sama.
+  var DRAG_MS = parseFloat(q.get('dragms') || '700');   // batas waktu f,f,f (dilonggarkan)
+  var FC_MS = parseFloat(q.get('fcms') || '80');        // lama tahan bawah supaya dihitung full crouch
   var facings = SIDE === '1' ? [true] : SIDE === '2' ? [false] : [true, false];
   var hist = { true: [], false: [] };            // [{dir, t}]
-  var lastEnd = { ewgf: { true: null, false: null }, drag: { true: null, false: null } };
+  var lastEnd = { ewgf: { true: null, false: null }, drag: { true: null, false: null }, fc: { true: null, false: null } };
+  var crouchT = { true: null, false: null };     // sejak kapan menahan arah bawah (1/2/3)
   var lastRP = null;                             // waktu tombol 2 ditekan
   var lastLP = null;                             // waktu tombol 1 ditekan (Heihachi f,n,df+1)
+  var lastRK = null;                             // waktu tombol 4 ditekan (Dragunov FC df+4)
   var prevPressed = {};
 
   // Game membaca input sekali per frame (16,7 ms). Arah yang tertahan lebih singkat dari SEEN_MS
@@ -334,11 +338,12 @@
   //  - netral sekejap (f langsung ke d) -> bukan EWGF di game, jadi tidak dihitung
   //  - arah transisi sekejap (mis. maju terpencet sesaat sebelum bawah) -> diabaikan, seperti di game
   var SEEN_MS = parseFloat(q.get('seen') || '8');
-  function seenHist(h) {
+  function seenHist(h, minMs) {
+    var lim = minMs === undefined ? SEEN_MS : minMs;
     var out = [];
     for (var i = 0; i < h.length; i++) {
       var dur = i + 1 < h.length ? h[i + 1].t - h[i].t : Infinity;   // entry terakhir = arah sekarang
-      if (dur < SEEN_MS) continue;
+      if (dur < lim) continue;
       if (out.length && out[out.length - 1].dir === h[i].dir) continue;
       out.push(h[i]);
     }
@@ -361,7 +366,8 @@
 
   function dragMotion(raw) {
     // raw berakhir dengan entry dir 6 (tap maju terakhir)
-    var h = seenHist(raw);
+    // tap maju di leverless bisa sangat cepat, jadi netral singkat (>= 3 ms) tetap dihitung
+    var h = seenHist(raw, 3);
     if (!h.length || h[h.length - 1].dir !== 6) return null;
     var n = h.length, end = h[n - 1].t;
     function is(k, d) { return n - k >= 0 && h[n - k].dir === d; }
@@ -387,7 +393,7 @@
     if (!e || e.used || !e.variant) return;
     if (!sideOk(fr, now)) return;
     // tombol yang boleh: 2 (semua karakter); khusus Heihachi f,n,df+1 juga dihitung
-    var btns = [[lastRP, RP]];
+    var btns = kind === 'fc' ? [[lastRK, RK]] : [[lastRP, RP]];
     if (kind === 'ewgf' && window.__char === 'heihachi') btns.push([lastLP, LP]);
     for (var b = 0; b < btns.length; b++) {
       if (btns[b][0] === null) continue;
@@ -398,7 +404,7 @@
         return;
       }
     }
-    if (lastRP === null) return;
+    if (lastRP === null || kind === 'fc') return;
     var dt = lastRP - e.t;
     if (dt > JF_MS && dt <= 150 && now === lastRP && dir === (kind === 'ewgf' ? 3 : 6)) {
       useAll(); fire(kind === 'ewgf' ? 'wgf' : 'dragLate', dt, e.variant);
@@ -679,11 +685,23 @@
     if (rpDown) lastRP = now;
     var lpDown = p[LP] && !prevPressed[LP];
     if (lpDown) lastLP = now;
-    var isDrag = window.__char === 'dragunov';   // f,f,f:2 hanya untuk Dragunov
+    var isDrag = window.__char === 'dragunov';   // f,f,f:2 dan FC df+4 hanya untuk Dragunov
+    var rkDown = p[RK] && !prevPressed[RK];
+    if (rkDown) lastRK = now;
 
     facings.forEach(function (fr) {
       var dir = numpad(p, fr), h = hist[fr];
       if (!h.length || h[h.length - 1].dir !== dir) {
+        var prevDir = h.length ? h[h.length - 1].dir : 5;
+        var down = dir === 1 || dir === 2 || dir === 3;
+        // FC df+4: masuk df dari d/db setelah jongkok cukup lama
+        if (isDrag && dir === 3 && (prevDir === 2 || prevDir === 1)) {
+          var fcOk = crouchT[fr] !== null && now - crouchT[fr] >= FC_MS;
+          lastEnd.fc[fr] = { t: now, variant: fcOk ? 'fc,df:4' : null, used: false };
+          check('fc', fr, now, dir);
+        }
+        if (!down) crouchT[fr] = null;
+        else if (crouchT[fr] === null) crouchT[fr] = now;
         h.push({ dir: dir, t: now });
         if (h.length > 12) h.shift();
         if (dir === 3) {
@@ -696,6 +714,7 @@
         }
       }
       if (rpDown || lpDown) { check('ewgf', fr, now, dir); if (isDrag) check('drag', fr, now, dir); }
+      if (rkDown && isDrag) check('fc', fr, now, dir);
     });
     prevPressed = p;
   }
@@ -737,8 +756,8 @@
     var f = Math.round(Math.abs(dt) / FRAME);
     if (kind === 'ewgf') bumpStreak();
     else if (kind === 'wgf') breakStreak();
-    if (kind === 'drag') {
-      markJF(); blueSpark();
+    if (kind === 'drag' || kind === 'fc') {
+      markJF(); blueSpark(kind === 'fc' ? RK : RP);
     } else if (kind === 'ewgf') {
       markJF(); ewgfStorm(btn === undefined ? RP : btn);
     } else if (SHOW_WGF) {
@@ -862,8 +881,9 @@
   }
 
   // ---------- Dragunov f,f,f:2: blue spark ----------
-  function blueSpark() {
-    var now = performance.now(), c = center(RP);
+  function blueSpark(key) {
+    if (key === undefined) key = RP;
+    var now = performance.now(), c = center(key);
     var cols = ['255,255,255', '170,235,255', '90,180,255', '70,110,255'];
     for (var i = 0; i < 130; i++) {
       var a = rnd(0, Math.PI * 2), s = rnd(3, 17);
@@ -872,7 +892,7 @@
     }
     rings.push({ x: c[0], y: c[1], t: now, life: 420, r: 190, color: '120,200,255' });
     rings.push({ x: c[0], y: c[1], t: now + 90, life: 480, r: 120, color: '255,255,255' });
-    var btn = els[RP];
+    var btn = els[key];
     if (btn) { btn.classList.add('zap'); setTimeout(function () { btn.classList.remove('zap'); }, 450); }
     start();
   }
