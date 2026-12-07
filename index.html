@@ -5,7 +5,7 @@
 <title>U16 Overlay + EWGF</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=block">
 <!--
-  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 16.
+  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 17.
 
   Parameter URL (opsional, gabungkan dengan &):
     (ukuran)    overlay otomatis menyesuaikan ukuran Browser Source (rasio 1122:534).
@@ -23,8 +23,8 @@
     hist=1      0 = sembunyikan riwayat 10 input terakhir (ikon notasi Tekken 8, dimuat dari tekkenwarehouse.com)
 
   Gerakan yang dideteksi:
-    EWGF      f,n,d,df:2  (atau f,n,df:2)            -> badai petir
-    Dragunov  f,n,f,n,f:2 atau f,n,f:2               -> blue spark
+    EWGF      f,n,df:2 saja (Heihachi: juga f,n,df:1) -> badai petir
+    Dragunov  f,n,f,n,f:2 atau f,n,f:2 (hanya saat karakter Dragunov) -> blue spark
               (tombol 2 di frame yang sama dengan tap maju terakhir)
     bg=0        0 = tanpa gambar background (panel transparan)
     char=slug   karakter awal, mis. char=dragunov (lihat daftar CHARS). Tanpa ini: pilihan terakhir.
@@ -322,6 +322,7 @@
   var hist = { true: [], false: [] };            // [{dir, t}]
   var lastEnd = { ewgf: { true: null, false: null }, drag: { true: null, false: null } };
   var lastRP = null;                             // waktu tombol 2 ditekan
+  var lastLP = null;                             // waktu tombol 1 ditekan (Heihachi f,n,df+1)
   var prevPressed = {};
 
   // Game membaca input sekali per frame (16,7 ms). Arah yang tertahan lebih singkat dari SEEN_MS
@@ -344,8 +345,8 @@
     // raw berakhir dengan entry dir 3 (baru saja masuk df)
     var h = seenHist(raw);
     if (!h.length || h[h.length - 1].dir !== 3) return null;
+    // ketat: hanya f, n, df (tanpa d di antaranya)
     var i = h.length - 2;
-    if (i >= 0 && h[i].dir === 2) i--;           // d opsional
     if (i < 0 || h[i].dir !== 5) return null;    // harus netral
     i--;
     if (i < 0 || h[i].dir !== 6) return null;    // harus maju
@@ -377,13 +378,23 @@
   }
   function check(kind, fr, now, dir) {
     var e = lastEnd[kind][fr];
-    if (!e || e.used || !e.variant || lastRP === null) return;
+    if (!e || e.used || !e.variant) return;
     if (!sideOk(fr, now)) return;
-    var dt = lastRP - e.t;                       // + = tombol 2 setelah arah
-    if (Math.abs(dt) <= JF_MS) {
-      lockSide = fr; lockT = now;
-      useAll(); fire(kind, dt, e.variant);
-    } else if (dt > JF_MS && dt <= 150 && now === lastRP && dir === (kind === 'ewgf' ? 3 : 6)) {
+    // tombol yang boleh: 2 (semua karakter); khusus Heihachi f,n,df+1 juga dihitung
+    var btns = [[lastRP, RP]];
+    if (kind === 'ewgf' && window.__char === 'heihachi') btns.push([lastLP, LP]);
+    for (var b = 0; b < btns.length; b++) {
+      if (btns[b][0] === null) continue;
+      var d = btns[b][0] - e.t;                  // + = tombol setelah arah
+      if (Math.abs(d) <= JF_MS) {
+        lockSide = fr; lockT = now;
+        useAll(); fire(kind, d, e.variant, btns[b][1]);
+        return;
+      }
+    }
+    if (lastRP === null) return;
+    var dt = lastRP - e.t;
+    if (dt > JF_MS && dt <= 150 && now === lastRP && dir === (kind === 'ewgf' ? 3 : 6)) {
       useAll(); fire(kind === 'ewgf' ? 'wgf' : 'dragLate', dt, e.variant);
     }
   }
@@ -660,6 +671,9 @@
 
     var rpDown = p[RP] && !prevPressed[RP];
     if (rpDown) lastRP = now;
+    var lpDown = p[LP] && !prevPressed[LP];
+    if (lpDown) lastLP = now;
+    var isDrag = window.__char === 'dragunov';   // f,f,f:2 hanya untuk Dragunov
 
     facings.forEach(function (fr) {
       var dir = numpad(p, fr), h = hist[fr];
@@ -670,12 +684,12 @@
           lastEnd.ewgf[fr] = { t: now, variant: ewgfMotion(h), used: false };
           check('ewgf', fr, now, dir);
         }
-        if (dir === 6) {
+        if (dir === 6 && isDrag) {
           lastEnd.drag[fr] = { t: now, variant: dragMotion(h), used: false };
           check('drag', fr, now, dir);
         }
       }
-      if (rpDown) { check('ewgf', fr, now, dir); check('drag', fr, now, dir); }
+      if (rpDown || lpDown) { check('ewgf', fr, now, dir); if (isDrag) check('drag', fr, now, dir); }
     });
     prevPressed = p;
   }
@@ -713,14 +727,14 @@
   }
   window.__streak = function () { return streak; };
 
-  function fire(kind, dt, variant) {
+  function fire(kind, dt, variant, btn) {
     var f = Math.round(Math.abs(dt) / FRAME);
     if (kind === 'ewgf') bumpStreak();
     else if (kind === 'wgf') breakStreak();
     if (kind === 'drag') {
       markJF(); blueSpark();
     } else if (kind === 'ewgf') {
-      markJF(); ewgfStorm();
+      markJF(); ewgfStorm(btn === undefined ? RP : btn);
     } else if (SHOW_WGF) {
       // notifikasi kecil kalau telat (hanya jika wgf=1)
       label.classList.add('wgf');
@@ -734,7 +748,7 @@
       }).join('');
       restart(label, 'go');
     }
-    window.__lastFire = { kind: kind, dt: dt, variant: variant };
+    window.__lastFire = { kind: kind, dt: dt, variant: variant, btn: btn };
   }
 
   // ---------- Mesin efek (canvas) ----------
@@ -809,9 +823,10 @@
   }
 
   // ---------- EWGF: badai petir ----------
-  function ewgfStorm() {
+  function ewgfStorm(btn) {
+    if (btn === undefined) btn = RP;
     var now = performance.now(), th = stormTheme = theme(), P = th.bolts;
-    var targets = [center(RP), center(13), center(15), center(12)];
+    var targets = [center(btn), center(13), center(15), center(12)];
     // 5 gelombang sambaran yang makin rapat
     [[0, 8], [140, 6], [300, 9], [480, 6], [700, 10]].forEach(function (wv, n) {
       waves.push({
@@ -833,7 +848,7 @@
       flashes.push({ t: now + wv[0], life: 160, a: n === 0 || n === 4 ? 0.85 : 0.55,
                      color: th.flash[n % 2 ? 0 : 1] });
     });
-    rings.push({ x: center(RP)[0], y: center(RP)[1], t: now + 700, life: 500, r: 520, color: th.ring,
+    rings.push({ x: center(btn)[0], y: center(btn)[1], t: now + 700, life: 500, r: 520, color: th.ring,
                  gIn: th.gIn, gOut: th.gOut });
     crackleUntil = now + 1300;
     restart(panel, 'quake');
