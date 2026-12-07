@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=block">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@800;900&display=block">
 <!--
-  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 32.
+  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 33.
 
   Parameter URL (opsional, gabungkan dengan &):
     (ukuran)    overlay otomatis menyesuaikan ukuran Browser Source (rasio 1122:534).
@@ -215,6 +215,12 @@
   #bgimg { position: absolute; inset: 0; display: none; background: center / cover no-repeat; }
   #charimg { position: absolute; left: 50%; top: 0; height: 155vh; transform: translateX(-50%);
              z-index: 0; display: none; pointer-events: none; }
+  /* transisi ganti karakter: layer background lama disapu diagonal, garis merah mengikuti tepinya */
+  .bgold { position: absolute; inset: 0; z-index: 4; overflow: hidden; pointer-events: none; }
+  .wipebar { position: absolute; top: -10%; height: 120%; width: 22px; margin-left: -11px; z-index: 4; pointer-events: none;
+    transform: skewX(-15deg);
+    background: linear-gradient(90deg, rgba(224,16,47,0), #e0102f 30%, #fff 50%, #e0102f 70%, rgba(224,16,47,0));
+    box-shadow: 0 0 34px 10px rgba(224,16,47,0.55); }
   #shade { position: absolute; inset: 0; z-index: 1; display: none; background: rgba(0,0,0,0.35); pointer-events: none; }
 
   /* ---------- Counter streak EWGF ---------- */
@@ -809,6 +815,38 @@
   }
   window.__intro = playIntro;
 
+  // ---------- Transisi background saat ganti karakter ----------
+  function snapBg() {
+    var old = document.createElement('div'); old.className = 'bgold';
+    var cs = getComputedStyle(full);
+    ['backgroundColor', 'backgroundImage', 'backgroundSize', 'backgroundPosition', 'backgroundRepeat'].forEach(function (k) { old.style[k] = cs[k]; });
+    [bgBlur, bgImg, charImg, shade].forEach(function (el) {
+      if (getComputedStyle(el).display !== 'none') old.appendChild(el.cloneNode(true));
+    });
+    full.insertBefore(old, intro);
+    return old;
+  }
+  function bgTransition(old) {
+    var bar = document.createElement('div'); bar.className = 'wipebar'; bar.style.left = '-8%';
+    full.insertBefore(bar, intro);
+    var started = false;
+    function go() {
+      if (started) return; started = true;
+      var E = 'cubic-bezier(.75,0,.25,1)', D = 750;
+      old.animate([{ clipPath: 'polygon(0% 0, 130% 0, 130% 100%, -15% 100%)' },
+                   { clipPath: 'polygon(145% 0, 130% 0, 130% 100%, 130% 100%)' }], { duration: D, easing: E, fill: 'forwards' });
+      bar.animate([{ left: '-8%' }, { left: '138%' }], { duration: D, easing: E, fill: 'forwards' });
+      charImg.animate([
+        { transform: 'translateX(calc(-50% + 140px)) scale(1.06)', opacity: 0, filter: 'brightness(2.2)' },
+        { transform: 'translateX(-50%) scale(1)', opacity: 1, filter: 'brightness(1)' }
+      ], { duration: 850, delay: 200, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+      bgImg.animate([{ transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 1100, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      setTimeout(function () { old.remove(); bar.remove(); }, D + 60);
+    }
+    // tunggu gambar karakter baru termuat supaya yang terbuka bukan layar kosong
+    if (charImg.complete && charImg.naturalWidth) go();
+    else { charImg.addEventListener('load', go, { once: true }); charImg.addEventListener('error', go, { once: true }); setTimeout(go, 1000); }
+  }
   function applyChar(slug, announce) {
     if (q.get('bg') === '0') return;
     if (!CHARS[slug]) {
@@ -816,6 +854,7 @@
       bgBlur.style.display = bgImg.style.display = 'none';
       return;
     }
+    var oldBg = (announce && q.get('bgfx') !== '0') ? snapBg() : null;
     var c = CHARS[slug], n = DLC_NOTCH[slug];
     // gambar background resmi punya tepi transparan: isi belakangnya dengan salinan yang di-blur
     var bgUrl = 'url("' + IMG + c[2] + '?twic=v1/resize=1920")';
@@ -829,6 +868,7 @@
     charImg.style.display = 'block'; shade.style.display = 'block';
     try { localStorage.setItem('u16-char', slug); } catch (e) {}
     if (announce) showPick(nameHtml(slug), 'done');
+    if (oldBg) bgTransition(oldBg);
     window.__char = slug;
     panel.classList.toggle('ice', slug === 'dragunov');   // tombol bertema es untuk Dragunov
     if (slug === 'dragunov' && announce) playIntro(); else stopIntro();
