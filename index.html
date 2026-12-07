@@ -50,7 +50,12 @@
   }
   .b.s { width: 80px; height: 80px; line-height: 72px; font-size: 20px; }
   .b.t { width: 56px; height: 56px; line-height: 48px; font-size: 13px; }
-  .b.on { background: #ffcc00; border-color: #fff4b0; color: #15161a; }
+  /* warna saat ditekan: Y kuning, X biru, A hijau, B merah, lainnya putih */
+  .b.on { background: #ffffff; border-color: #ffffff; color: #15161a; }
+  .b.k3.on { background: #ffcc00; border-color: #fff1a8; }
+  .b.k2.on { background: #1e88ff; border-color: #a8d2ff; }
+  .b.k0.on { background: #22c55e; border-color: #b4f5cb; }
+  .b.k1.on { background: #ef3340; border-color: #ffb3b8; }
   /* nama tanpa aset: huruf kuas pink ala nama intro TEKKEN 8 */
   .tname { font-family: "Permanent Marker", "Impact", sans-serif; text-transform: uppercase; color: #ff2a63;
            transform: rotate(-4deg); display: inline-block; filter: drop-shadow(0 0 12px rgba(255,40,100,0.55)); }
@@ -196,7 +201,7 @@
   var els = {};
   LAYOUT.forEach(function (b) {
     var d = document.createElement('div');
-    d.className = 'b' + (b.cls ? ' ' + b.cls : '');
+    d.className = 'b k' + b.idx + (b.cls ? ' ' + b.cls : '');
     d.style.left = b.x + 'px'; d.style.top = b.y + 'px';
     d.title = b.label;   // tombol dibiarkan polos abu-abu (tanpa tulisan)
     panel.appendChild(d);
