@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <title>U16 Overlay + EWGF</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=block">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@800;900&display=block">
 <!--
-  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 31.
+  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 32.
 
   Parameter URL (opsional, gabungkan dengan &):
     (ukuran)    overlay otomatis menyesuaikan ukuran Browser Source (rasio 1122:534).
@@ -250,6 +251,43 @@
   #pick.done .nm { height: 290px; filter: drop-shadow(0 0 20px rgba(255,40,100,0.8)); }
   #pick.done .tname { font-size: 160px; }
   @keyframes namePop { 0% { transform: scale(1.35) skewX(-10deg); } 60% { transform: scale(0.97); } 100% { transform: none; } }
+  /* ---------- Animasi "CHOOSE YOUR FIGHTER" saat masuk mode pilih karakter ---------- */
+  #cyf { position: absolute; left: 0; top: 0; width: 1122px; height: 534px; z-index: 7; pointer-events: none; display: none; }
+  #cyf.on { display: block; }
+  #cyf.off { opacity: 0; transition: opacity 0.3s ease-in; }
+  #cyf .box { position: absolute; left: 50%; top: 50%; text-align: center; white-space: nowrap; transform: translate(-50%,-50%);
+    animation: cyfIn 0.85s cubic-bezier(.2,.9,.25,1) both, cyfDock 0.45s cubic-bezier(.6,0,.3,1) 1.25s forwards; }
+  #cyf .box::before { content: ''; position: absolute; left: -380px; right: -380px; top: 8%; bottom: 4%; z-index: -1;
+    background: linear-gradient(90deg, transparent, rgba(6,4,10,0.82) 18%, rgba(6,4,10,0.82) 82%, transparent);
+    border-top: 3px solid #e0102f; border-bottom: 3px solid #e0102f;
+    transform: skewX(-14deg) scaleX(0); animation: cyfBand 0.5s cubic-bezier(.2,.9,.3,1) 0.05s forwards; }
+  #cyf .t1 { font-family: "Saira Condensed", "Impact", sans-serif; font-weight: 900; font-size: 58px; line-height: 1;
+    letter-spacing: 10px; color: #fff; text-transform: uppercase; transform: skewX(-12deg);
+    text-shadow: 0 3px 0 #000, 0 0 18px rgba(255,255,255,0.35); margin-bottom: -6px;
+    animation: cyfT1 0.5s ease-out 0.15s both; }
+  #cyf .t2 { position: relative; display: inline-grid; font-family: "Permanent Marker", "Impact", sans-serif; font-size: 150px; line-height: 1.05;
+    text-transform: uppercase; transform: skewX(-8deg); }
+  #cyf .t2 span { grid-area: 1 / 1; }
+  #cyf .t2 .red { color: #e0102f; transform: translate(7px, 7px); }
+  #cyf .t2 .top { color: #fff; text-shadow: 0 0 22px rgba(255,60,90,0.55); }
+  /* kilatan putih + garis tebasan merah saat judul menghantam */
+  #cyf .flash { position: absolute; inset: 0; background: #fff; opacity: 0; animation: cyfFlash 0.45s ease-out 0.28s; }
+  #cyf .slash { position: absolute; left: -10%; top: 50%; width: 120%; height: 6px; background: linear-gradient(90deg, transparent, #ff2a4a 30%, #fff 50%, #ff2a4a 70%, transparent);
+    transform: rotate(-8deg) scaleX(0); opacity: 0; animation: cyfSlash 0.5s ease-out 0.22s; }
+  @keyframes cyfIn {
+    0%   { transform: translate(-50%,-50%) scale(2.8); opacity: 0; filter: blur(14px); }
+    38%  { transform: translate(-50%,-50%) scale(0.93); opacity: 1; filter: blur(0); }
+    55%  { transform: translate(calc(-50% + 6px),calc(-50% - 4px)) scale(1.04); }
+    68%  { transform: translate(calc(-50% - 5px),calc(-50% + 3px)) scale(1); }
+    100% { transform: translate(-50%,-50%) scale(1); opacity: 1; } }
+  @keyframes cyfDock { to { top: 58px; transform: translate(-50%,-50%) scale(0.46); } }
+  @keyframes cyfBand { to { transform: skewX(-14deg) scaleX(1); } }
+  @keyframes cyfT1 { 0% { opacity: 0; letter-spacing: 40px; } 100% { opacity: 1; letter-spacing: 10px; } }
+  @keyframes cyfFlash { 0% { opacity: 0.75; } 100% { opacity: 0; } }
+  @keyframes cyfSlash { 0% { transform: rotate(-8deg) scaleX(0); opacity: 1; } 60% { transform: rotate(-8deg) scaleX(1); opacity: 1; } 100% { transform: rotate(-8deg) scaleX(1); opacity: 0; } }
+  /* nama karakter di kursor baru muncul setelah judul selesai menghantam */
+  #pick.on.cyfwait { animation: cyfPick 1.5s linear both; }
+  @keyframes cyfPick { 0%, 80% { opacity: 0; } 100% { opacity: 1; } }
   /* angka frame (sprite timer TEKKEN 8: 10 digit x 160px) */
   .dg { display: inline-block; width: 54px; height: 70px; background-size: 540px 70px; background-repeat: no-repeat; }
   #label .big img { height: 96px; width: 96px; vertical-align: middle; }
@@ -628,7 +666,7 @@
   }
 
   // ---------- Background per karakter ----------
-  // Cara pakai: di layar Character Select (kursor di "?"), tahan START 1,5 detik (hold= di URL untuk mengubah, ms),
+  // Cara pakai: di layar Character Select (kursor di "?"), tahan START 1 detik (hold= di URL untuk mengubah, ms),
   // gerakkan kursor seperti di game, lalu tekan tombol 1/2/3/4 untuk memilih.
   // Tekan START sekali lagi untuk batal. Pilihan disimpan dan dipakai lagi setelah refresh.
   // Gambar dari situs resmi TEKKEN 8 (Bandai Namco Entertainment Europe).
@@ -684,12 +722,28 @@
     ['kunimitsu', 'heihachi', 'panda', 'asuka', 'lee', 'xiaoyu', 'jin', '?', 'kazuya', 'nina', 'hwoarang', 'feng', 'yoshimitsu', 'clive', 'bob'],
     ['roger-jr', 'anna', 'kuma', 'lili', 'alisa', 'lars', 'jun', 'devil-jin', 'jack-8', 'king', 'steve', 'dragunov', 'bryan', 'fahkumram']
   ];
-  var START_BTN = 9, HOLD_START_MS = parseFloat(q.get('hold') || '1500'), PICK_TIMEOUT_MS = 15000;
+  var START_BTN = 9, HOLD_START_MS = parseFloat(q.get('hold') || '1000'), PICK_TIMEOUT_MS = 15000;
   var WRAP = q.get('wrap') !== '0';                  // kursor kanan di ujung baris kembali ke kiri
   var defaultBg = '';                                // '' = gambar bawaan dari CSS (Devil Jin)
   var pickEl = document.createElement('div');
   pickEl.id = 'pick';
   panel.appendChild(pickEl);
+  var cyf = document.createElement('div'); cyf.id = 'cyf';
+  cyf.innerHTML = '<div class="flash"></div><div class="slash"></div><div class="box"><div class="t1">Choose your</div>' +
+    '<div class="t2"><span class="red">Fighter</span><span class="top">Fighter</span></div></div>';
+  panel.appendChild(cyf);
+  var cyfTimer = null;
+  function showCyf() {
+    clearTimeout(cyfTimer);
+    var html = cyf.innerHTML; cyf.className = ''; cyf.innerHTML = html;   // ulang animasi dari awal
+    void cyf.offsetWidth; cyf.className = 'on';
+  }
+  function hideCyf() {
+    if (!cyf.classList.contains('on') || cyf.classList.contains('off')) return;
+    cyf.classList.add('off');
+    clearTimeout(cyfTimer); cyfTimer = setTimeout(function () { cyf.className = ''; }, 320);
+  }
+  window.__cyf = showCyf;
 
   // Render karakter DLC punya label "DLC" kecil di pojok atas: potong area itu.
   // [x mulai, x akhir, y akhir] dalam persen gambar.
@@ -826,6 +880,7 @@
   var pickTimer = null;
   function showPick(html, state) {
     clearTimeout(pickTimer);
+    if (state !== 'on') hideCyf();
     if (!html) { pickEl.className = ''; return; }
     pickEl.innerHTML = html;
     pickEl.className = '';
@@ -854,7 +909,7 @@
     }
   }
   function pickerInput(p, prev, now) {
-    // tahan START 1,5 detik -> mulai mode pilih karakter
+    // tahan START 1 detik -> mulai mode pilih karakter
     if (p[START_BTN] && !prev[START_BTN]) {
       if (picking) { picking = false; showPick(null); startT0 = null; return; }
       startT0 = now; startFired = false;
@@ -863,6 +918,7 @@
     if (startT0 !== null && !startFired && now - startT0 >= HOLD_START_MS) {
       startFired = true; picking = true; cur = { r: 1, c: 7 }; pickLast = now;
       showPick(cursorHtml(), 'on');
+      showCyf(); pickEl.classList.add('cyfwait');
       return;
     }
     if (!picking) return;
