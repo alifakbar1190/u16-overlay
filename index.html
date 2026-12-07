@@ -5,7 +5,7 @@
 <title>U16 Overlay + EWGF</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=block">
 <!--
-  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 26.
+  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 27.
 
   Parameter URL (opsional, gabungkan dengan &):
     (ukuran)    overlay otomatis menyesuaikan ukuran Browser Source (rasio 1122:534).
@@ -88,6 +88,54 @@
   .b.k2.on    { --hi: #b8dcff; --mid: #1e88ff; --lo: #0b56b8; --rim: #06306a; --glow: rgba(30,136,255,0.7); }
   .b.k0.on    { --hi: #b9f7cf; --mid: #22c55e; --lo: #14843d; --rim: #0a4a21; --glow: rgba(34,197,94,0.7); }
   .b.k1.on    { --hi: #ffc0c4; --mid: #ef3340; --lo: #a3161f; --rim: #5c0b10; --glow: rgba(239,51,64,0.7); }
+
+  /* ---------- Tema es (Dragunov) ---------- */
+  /* tombol jadi bola es bening: biru pucat tembus pandang, tepi beku, kristal berkilau, retakan halus */
+  #panel.ice .b { border: 2px solid rgba(225,246,255,0.75); overflow: hidden;
+    -webkit-backdrop-filter: blur(3px) saturate(1.2); backdrop-filter: blur(3px) saturate(1.2); }
+  #panel.ice .b:not(.on) {
+    --hi: rgba(240,252,255,0.95); --mid: rgba(128,196,232,0.72); --lo: rgba(34,92,150,0.85);
+    --rim: #1b4670; --glow: rgba(130,215,255,0.35); }
+  #panel.ice .b {
+    background:
+      radial-gradient(ellipse 55% 38% at 50% 22%, rgba(255,255,255,0.7), rgba(255,255,255,0) 70%),
+      linear-gradient(118deg, transparent 46%, rgba(255,255,255,0.55) 47%, transparent 49%),
+      linear-gradient(62deg, transparent 63%, rgba(255,255,255,0.35) 64%, transparent 65.5%),
+      linear-gradient(160deg, transparent 30%, rgba(255,255,255,0.3) 31%, transparent 32.5%),
+      radial-gradient(circle at 50% 35%, var(--hi), var(--mid) 55%, var(--lo) 100%);
+    box-shadow:
+      0 var(--d) 0 var(--rim),
+      0 calc(var(--d) + 6px) 14px rgba(0,0,0,0.6),
+      inset 0 0 12px rgba(235,250,255,0.85),
+      inset 0 -6px 12px rgba(20,60,110,0.45),
+      0 0 22px var(--glow);
+  }
+  #panel.ice .b.on {
+    border-color: rgba(255,255,255,0.95);
+    box-shadow:
+      0 2px 0 var(--rim),
+      0 4px 8px rgba(0,0,0,0.6),
+      inset 0 0 14px rgba(255,255,255,0.9),
+      0 0 26px var(--glow), 0 0 40px rgba(150,225,255,0.55);
+  }
+  /* kilau kristal yang menyapu permukaan es */
+  #panel.ice .b::before { content: ''; position: absolute; inset: -40%; pointer-events: none;
+    background: conic-gradient(from 0deg, transparent 0 40deg, rgba(255,255,255,0.28) 48deg, transparent 56deg,
+                transparent 160deg, rgba(200,240,255,0.22) 170deg, transparent 180deg,
+                transparent 270deg, rgba(255,255,255,0.2) 278deg, transparent 286deg);
+    animation: iceSpin 7s linear infinite; mix-blend-mode: screen; }
+  /* lapisan bunga es di tepi bawah */
+  #panel.ice .b::after { content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+    background:
+      radial-gradient(circle at 22% 78%, rgba(255,255,255,0.75) 0 2px, transparent 3px),
+      radial-gradient(circle at 70% 84%, rgba(255,255,255,0.7) 0 1.5px, transparent 2.5px),
+      radial-gradient(circle at 84% 62%, rgba(255,255,255,0.6) 0 1.5px, transparent 2.5px),
+      radial-gradient(circle at 34% 18%, rgba(255,255,255,0.8) 0 1.5px, transparent 2.5px),
+      radial-gradient(ellipse 80% 40% at 50% 100%, rgba(235,250,255,0.55), transparent 70%); }
+  #panel.ice .b .arr { z-index: 1; }
+  #panel.ice .b .arr .cut { fill: rgba(10,45,85,0.5); stroke: rgba(225,246,255,0.5); }
+  #panel.ice .b .arr .lit { fill: rgba(255,255,255,0.45); }
+  @keyframes iceSpin { to { transform: rotate(360deg); } }
   /* nama tanpa aset: huruf kuas pink ala nama intro TEKKEN 8 */
   .tname { font-family: "Permanent Marker", "Impact", sans-serif; text-transform: uppercase; color: #ff2a63;
            transform: rotate(-4deg); display: inline-block; filter: drop-shadow(0 0 12px rgba(255,40,100,0.55)); }
@@ -657,6 +705,7 @@
     try { localStorage.setItem('u16-char', slug); } catch (e) {}
     if (announce) showPick(nameHtml(slug), 'done');
     window.__char = slug;
+    panel.classList.toggle('ice', slug === 'dragunov');   // tombol bertema es untuk Dragunov
   }
 
   // Teks dari tekkenwarehouse.com/tekken8/text-props/ (aset UI TEKKEN 8).
