@@ -58,10 +58,12 @@
       0 0 30px var(--glow);
     z-index: 2; transition: transform 40ms linear, box-shadow 40ms linear;
   }
-  .b .arr { position: absolute; left: 16%; top: 16%; width: 68%; height: 68%; }
-  .b .arr path { fill: #d4d7de; stroke: #1b1d22; stroke-width: 5; stroke-linejoin: round;
-                 filter: drop-shadow(0 3px 2px rgba(0,0,0,0.5)); }
-  .b.on .arr path { fill: #2a2d35; stroke: rgba(255,255,255,0.6); filter: none; }
+  /* panah terukir di permukaan tombol: warna tombol yang lebih gelap + pantulan terang di tepi bawah */
+  .b .arr { position: absolute; left: 18%; top: 18%; width: 64%; height: 64%; overflow: visible; }
+  .b .arr .lit { fill: rgba(255,255,255,0.22); }
+  .b .arr .cut { fill: rgba(0,0,0,0.42); stroke: rgba(0,0,0,0.25); stroke-width: 2; stroke-linejoin: round; }
+  .b.on .arr .lit { fill: rgba(255,255,255,0.55); }
+  .b.on .arr .cut { fill: rgba(0,0,0,0.30); }
   .b.s { width: 80px; height: 80px; --d: 7px; }
   .b.t { width: 56px; height: 56px; --d: 5px; }
   .b.on {
@@ -132,6 +134,20 @@
   #charimg { position: absolute; left: 50%; top: 0; height: 155vh; transform: translateX(-50%);
              z-index: 0; display: none; pointer-events: none; }
   #shade { position: absolute; inset: 0; z-index: 1; display: none; background: rgba(0,0,0,0.35); pointer-events: none; }
+
+  /* ---------- Counter streak EWGF ---------- */
+  #streak { position: absolute; left: 30px; top: 92px; z-index: 5; pointer-events: none; opacity: 0;
+            font: italic 900 78px/1 "Impact", "Arial Black", sans-serif; letter-spacing: 2px; color: #fff;
+            -webkit-text-stroke: 2px #1b3cff; text-shadow: 0 0 10px #7fd0ff, 0 0 26px #3a7bff, 0 0 50px #7a3cff;
+            transform-origin: 20% 60%; transition: opacity 0.4s; }
+  #streak .x { font-size: 0.6em; margin-right: 4px; vertical-align: 0.12em; }
+  #streak.show { opacity: 1; }
+  #streak.lv2 { -webkit-text-stroke-color: #b36b00; text-shadow: 0 0 10px #ffe07a, 0 0 26px #ffae00, 0 0 50px #ff6a00; }
+  #streak.lv3 { -webkit-text-stroke-color: #8a00b3; text-shadow: 0 0 10px #ffb3ff, 0 0 26px #e040ff, 0 0 60px #7a00ff; }
+  #streak.pop { animation: streakPop 0.35s ease-out; }
+  @keyframes streakPop { 0% { transform: scale(1.8) skewX(-10deg); } 55% { transform: scale(0.92); } 100% { transform: none; } }
+  #streak.broke { opacity: 0; transform: translateY(14px) scale(0.8); filter: grayscale(1);
+                  transition: opacity 0.6s, transform 0.6s; }
 
   /* ---------- Mode pilih karakter ---------- */
   #pick { position: absolute; left: 0; right: 0; top: 120px; height: 290px; z-index: 6; display: none;
@@ -227,8 +243,15 @@
     d.className = 'b k' + b.idx + (b.cls ? ' ' + b.cls : '');
     d.style.left = b.x + 'px'; d.style.top = b.y + 'px';
     d.title = b.label;   // tombol polos abu-abu, kecuali tombol arah diberi panah
-    if (ARROW_ROT[b.idx] !== undefined) d.innerHTML = '<svg class="arr" viewBox="0 0 100 100" style="transform:rotate(' + ARROW_ROT[b.idx] + 'deg)">' +
-      '<path d="M50 14 L84 50 L62 50 L62 86 L38 86 L38 50 L16 50 Z"/></svg>';
+    if (ARROW_ROT[b.idx] !== undefined) {
+      // pantulan terang digeser 3px ke bawah (dalam arah layar) agar panah tampak terukir
+      var rot = ARROW_ROT[b.idx], rad = rot * Math.PI / 180;
+      var dx = (3 * Math.sin(rad)).toFixed(2), dy = (3 * Math.cos(rad)).toFixed(2);
+      var P = 'M50 16 L82 50 L62 50 L62 84 L38 84 L38 50 L18 50 Z';
+      d.innerHTML = '<svg class="arr" viewBox="0 0 100 100" style="transform:rotate(' + rot + 'deg)">' +
+        '<path class="lit" transform="translate(' + dx + ',' + dy + ')" d="' + P + '"/>' +
+        '<path class="cut" d="' + P + '"/></svg>';
+    }
     panel.appendChild(d);
     els[b.idx] = d;
   });
@@ -618,8 +641,34 @@
 
   function restart(el, cls) { el.classList.remove(cls); void el.getBoundingClientRect(); el.classList.add(cls); }
 
+  // ---------- Counter streak EWGF ----------
+  // Tiap EWGF berhasil: X1, X2, X3, ... Putus (reset) kalau ada percobaan EWGF yang telat (jadi WGF biasa).
+  var streak = 0, streakEl = document.createElement('div'), streakHide = null;
+  streakEl.id = 'streak';
+  panel.appendChild(streakEl);
+  function bumpStreak() {
+    streak++;
+    streakEl.innerHTML = '<span class="x">X</span>' + streak;
+    streakEl.className = streak >= 10 ? 'lv3' : streak >= 5 ? 'lv2' : 'lv1';
+    void streakEl.getBoundingClientRect();
+    streakEl.className += ' show pop';
+    clearTimeout(streakHide);
+    streakHide = setTimeout(function () { streakEl.classList.remove('show'); }, 4000);
+  }
+  function breakStreak() {
+    if (!streak) return;
+    streak = 0;
+    clearTimeout(streakHide);
+    streakEl.classList.remove('pop');
+    streakEl.classList.add('broke');
+    streakHide = setTimeout(function () { streakEl.className = ''; }, 600);
+  }
+  window.__streak = function () { return streak; };
+
   function fire(kind, dt, variant) {
     var f = Math.round(Math.abs(dt) / FRAME);
+    if (kind === 'ewgf') bumpStreak();
+    else if (kind === 'wgf') breakStreak();
     if (kind === 'drag') {
       markJF(); blueSpark();
     } else if (kind === 'ewgf') {
