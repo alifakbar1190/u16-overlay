@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=block">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@800;900&display=block">
 <!--
-  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 40.
+  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 41.
 
   Parameter URL (opsional, gabungkan dengan &):
     (ukuran)    overlay otomatis menyesuaikan ukuran Browser Source (rasio 1122:534).
@@ -530,7 +530,9 @@
     if (q.get('bridge') === '0' || !window.WebSocket) return;
     var port = q.get('bridgeport') || '8765';
     var ws;
-    try { ws = new WebSocket('ws://127.0.0.1:' + port); } catch (e) { setTimeout(connectBridge, 3000); return; }
+    // kalau halaman ini disajikan oleh bridge (http://localtest.me:8765/ dll), sambung ke alamat yang sama
+    var host = (location.protocol === 'http:' && location.port === port) ? location.host : '127.0.0.1:' + port;
+    try { ws = new WebSocket('ws://' + host); } catch (e) { setTimeout(connectBridge, 3000); return; }
     BR.ws = ws;
     ws.onmessage = function (ev) {
       var d; try { d = JSON.parse(ev.data); } catch (e) { return; }

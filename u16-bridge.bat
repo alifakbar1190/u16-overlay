@@ -150,12 +150,18 @@ public static class U16Bridge {
   public static void Run(int port) {
     timeBeginPeriod(1);
     ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;   // TLS 1.2 untuk GitHub
+    // dengarkan di IPv4 dan IPv6 (localhost / localtest.me bisa mengarah ke ::1)
     var l = new TcpListener(IPAddress.Loopback, port);
     l.Start();
     new Thread(() => { while (true) { var c = l.AcceptTcpClient(); new Thread(() => Serve(c)) { IsBackground = true }.Start(); } }) { IsBackground = true }.Start();
+    try {
+      var l6 = new TcpListener(IPAddress.IPv6Loopback, port);
+      l6.Start();
+      new Thread(() => { while (true) { var c = l6.AcceptTcpClient(); new Thread(() => Serve(c)) { IsBackground = true }.Start(); } }) { IsBackground = true }.Start();
+    } catch { }
     Console.WriteLine("U16 Bridge berjalan di ws://127.0.0.1:" + port + "  (jangan tutup jendela ini selama live)");
-    Console.WriteLine("URL overlay untuk TikTok LIVE Studio:  http://127.0.0.1:" + port + "/");
-    Console.WriteLine("  (parameter tetap bisa ditambah, misal http://127.0.0.1:" + port + "/?char=kazuya)");
+    Console.WriteLine("URL overlay untuk TikTok LIVE Studio:  http://localtest.me:" + port + "/");
+    Console.WriteLine("  (atau http://127.0.0.1:" + port + "/ ; parameter tetap bisa ditambah, misal ?char=kazuya)");
     Console.WriteLine("Pastikan U16 dalam mode XInput.");
     int pad = -1, last = -1; long nextScan = 0;
     while (true) {
