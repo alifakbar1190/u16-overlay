@@ -5,7 +5,7 @@
 <title>U16 Overlay + EWGF</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=block">
 <!--
-  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 30.
+  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 31.
 
   Parameter URL (opsional, gabungkan dengan &):
     (ukuran)    overlay otomatis menyesuaikan ukuran Browser Source (rasio 1122:534).
@@ -628,7 +628,7 @@
   }
 
   // ---------- Background per karakter ----------
-  // Cara pakai: di layar Character Select (kursor di "?"), tahan START 3 detik,
+  // Cara pakai: di layar Character Select (kursor di "?"), tahan START 1,5 detik (hold= di URL untuk mengubah, ms),
   // gerakkan kursor seperti di game, lalu tekan tombol 1/2/3/4 untuk memilih.
   // Tekan START sekali lagi untuk batal. Pilihan disimpan dan dipakai lagi setelah refresh.
   // Gambar dari situs resmi TEKKEN 8 (Bandai Namco Entertainment Europe).
@@ -684,7 +684,7 @@
     ['kunimitsu', 'heihachi', 'panda', 'asuka', 'lee', 'xiaoyu', 'jin', '?', 'kazuya', 'nina', 'hwoarang', 'feng', 'yoshimitsu', 'clive', 'bob'],
     ['roger-jr', 'anna', 'kuma', 'lili', 'alisa', 'lars', 'jun', 'devil-jin', 'jack-8', 'king', 'steve', 'dragunov', 'bryan', 'fahkumram']
   ];
-  var START_BTN = 9, HOLD_START_MS = 3000, PICK_TIMEOUT_MS = 15000;
+  var START_BTN = 9, HOLD_START_MS = parseFloat(q.get('hold') || '1500'), PICK_TIMEOUT_MS = 15000;
   var WRAP = q.get('wrap') !== '0';                  // kursor kanan di ujung baris kembali ke kiri
   var defaultBg = '';                                // '' = gambar bawaan dari CSS (Devil Jin)
   var pickEl = document.createElement('div');
@@ -854,7 +854,7 @@
     }
   }
   function pickerInput(p, prev, now) {
-    // tahan START 3 detik -> mulai mode pilih karakter
+    // tahan START 1,5 detik -> mulai mode pilih karakter
     if (p[START_BTN] && !prev[START_BTN]) {
       if (picking) { picking = false; showPick(null); startT0 = null; return; }
       startT0 = now; startFired = false;
