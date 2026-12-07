@@ -48,6 +48,16 @@
   .b.s { width: 80px; height: 80px; line-height: 72px; font-size: 20px; }
   .b.t { width: 56px; height: 56px; line-height: 48px; font-size: 13px; }
   .b.on { background: #ffcc00; border-color: #fff4b0; color: #15161a; }
+  .b img { width: 64px; height: 64px; margin: 14px auto 0; display: block; }
+  .b.s img { width: 52px; height: 52px; margin-top: 10px; }
+  /* tombol tanpa aset: huruf miring metalik ala nama karakter TEKKEN 8 */
+  .b .tx, .tname { font-family: "Impact", "Arial Narrow Bold", sans-serif; font-style: italic; font-weight: 900;
+         text-transform: uppercase; color: transparent; -webkit-background-clip: text; background-clip: text;
+         background-image: linear-gradient(#ffffff, #d6ecfa 45%, #8fb4d0 55%, #e8f6ff); -webkit-text-stroke: 1px #3d9fe0; }
+  .b .tx { font-size: 30px; letter-spacing: 1px; }
+  .b.s .tx { font-size: 26px; }
+  .b.t .tx { font-size: 15px; -webkit-text-stroke: 0.5px #3d9fe0; }
+  .b.on .tx { background-image: linear-gradient(#3a2400, #15161a); -webkit-text-stroke: 0; }
 
   /* ---------- Efek EWGF ---------- */
   #bolts { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
@@ -98,12 +108,24 @@
   #shade { position: absolute; inset: 0; z-index: 1; display: none; background: rgba(0,0,0,0.35); pointer-events: none; }
 
   /* ---------- Mode pilih karakter ---------- */
-  #pick { position: absolute; left: 50%; top: 210px; transform: translateX(-50%); z-index: 6; display: none;
-          padding: 14px 28px; border-radius: 14px; white-space: nowrap;
-          font: bold 34px "Segoe UI", sans-serif; color: #fff; text-shadow: 0 2px 4px #000;
-          background: rgba(10,12,20,0.85); border: 3px solid #5fb8ff; box-shadow: 0 0 20px #3a7bff; }
-  #pick.on, #pick.done { display: block; }
-  #pick.done { border-color: #ffcc00; box-shadow: 0 0 20px #ffaa00; }
+  #pick { position: absolute; left: 0; right: 0; top: 190px; height: 150px; z-index: 6; display: none;
+          align-items: center; justify-content: center; gap: 18px; pointer-events: none;
+          background: linear-gradient(90deg, transparent, rgba(5,8,18,0.85) 20%, rgba(5,8,18,0.85) 80%, transparent); }
+  #pick.on, #pick.done { display: flex; }
+  #pick .you { height: 66px; }
+  #pick .nm { height: 92px; filter: drop-shadow(0 0 10px rgba(80,170,255,0.6)); }
+  #pick .tname { font-size: 84px; line-height: 1; letter-spacing: 2px; }
+  #pick .time { height: 150px; }
+  #pick.on .you { animation: blink 0.9s ease-in-out infinite alternate; }
+  #pick.done { background: linear-gradient(90deg, transparent, rgba(30,20,0,0.8) 20%, rgba(30,20,0,0.8) 80%, transparent);
+               animation: namePop 0.35s ease-out; }
+  #pick.done .nm { height: 112px; filter: drop-shadow(0 0 14px rgba(255,190,40,0.8)); }
+  #pick.done .tname { font-size: 100px; }
+  @keyframes blink { from { opacity: 0.55; } to { opacity: 1; } }
+  @keyframes namePop { 0% { transform: scale(1.6) skewX(-10deg); opacity: 0; } 60% { transform: scale(0.97); opacity: 1; } 100% { transform: none; } }
+  /* angka frame (sprite timer TEKKEN 8: 10 digit x 160px) */
+  .dg { display: inline-block; width: 54px; height: 70px; background-size: 540px 70px; background-repeat: no-repeat; }
+  #label .big img { height: 96px; width: 96px; vertical-align: middle; }
   /* ---------- Riwayat input (notasi Tekken 8) ---------- */
   #hist { position: absolute; top: 26px; left: 262px; right: 28px; height: 56px; z-index: 5;
           display: flex; justify-content: flex-end; align-items: center; gap: 8px; overflow: hidden; }
@@ -288,6 +310,16 @@
   if (!SHOW_HIST) histEl.style.display = 'none';
   for (var ic = 3; ic <= 35; ic++) if (ic !== 19) new Image().src = iconUrl(ic);   // preload
 
+  // Label tombol: arah dan tombol serang pakai ikon notasi TEKKEN 8,
+  // tombol lain (tidak ada asetnya) pakai huruf miring metalik.
+  var BTN_ICON = { 14: TAP_ICON[4], 13: TAP_ICON[2], 15: TAP_ICON[6], 12: TAP_ICON[8] };
+  ATK.forEach(function (a) { BTN_ICON[a[0]] = 19 + a[1]; });
+  LAYOUT.forEach(function (b) {
+    var d = els[b.idx];
+    d.innerHTML = BTN_ICON[b.idx] ? '<img src="' + iconUrl(BTN_ICON[b.idx]) + '" alt="' + b.label + '">'
+                                   : '<span class="tx">' + b.label + '</span>';
+  });
+
   var entries = [], noteDir = 5, dirEntry = null, dirT0 = 0;
 
   function pushEntry(e) { entries.push(e); if (entries.length > 10) entries.shift(); renderHist(true); }
@@ -424,13 +456,52 @@
       : 'none';
     charImg.style.display = 'block'; shade.style.display = 'block';
     try { localStorage.setItem('u16-char', slug); } catch (e) {}
-    if (announce) showPick(CHARS[slug][0], 'done');
+    if (announce) showPick(nameHtml(slug), 'done');
     window.__char = slug;
   }
-  function showPick(text, state) {
-    pickEl.textContent = text;
+
+  // Teks dari tekkenwarehouse.com/tekken8/text-props/ (aset UI TEKKEN 8).
+  var TW = 'https://tekkenwarehouse.com/wp-content/uploads/';
+  var NAME_CODE = {
+    lili: 'hms', jun: 'aml', jin: 'ant', alisa: 'mnt', yoshimitsu: 'cml', raven: 'bbn', steve: 'bsn', kuma: 'rbt',
+    reina: 'zbr', azucena: 'cat', 'jack-8': 'ccn', zafina: 'crw', victor: 'lon', bryan: 'cht', claudio: 'ctr',
+    asuka: 'der', leo: 'ghp', paul: 'grf', shaheen: 'hrs', 'devil-jin': 'swl', kazuya: 'grl', leroy: 'jly',
+    nina: 'kal', feng: 'klw', dragunov: 'kmd', lars: 'lzd', king: 'pgn', law: 'pig', xiaoyu: 'rat',
+    hwoarang: 'snk', panda: 'ttr', lee: 'wlf',
+    eddy: '2024/04/dog', lidia: '2024/07/cbr', heihachi: '2024/09/bee', clive: '2024/12/okm', anna: '2025/03/kgr'
+  };
+  function nameUrl(slug) {
+    var c = NAME_CODE[slug]; if (!c) return null;
+    if (c.indexOf('/') < 0) c = '2024/02/' + c;
+    var i = c.lastIndexOf('/');
+    return TW + c.slice(0, i) + '/T_UI_CS_Character_Name_' + c.slice(i + 1) + '.png';
+  }
+  // Karakter DLC terbaru belum ada asetnya di situs itu: tulis dengan gaya yang mirip.
+  var SHORT = { 'armor-king': 'Armor King', 'miary-zo': 'Miary Zo', kunimitsu: 'Kunimitsu', bob: 'Bob',
+                'roger-jr': 'Roger Jr.', fahkumram: 'Fahkumram' };
+  function nameHtml(slug) {
+    var u = nameUrl(slug);
+    return u ? '<img class="nm" src="' + u + '" alt="">' : '<span class="tname">' + (SHORT[slug] || CHARS[slug][0]) + '</span>';
+  }
+  var YOU_IMG = '<img class="you" src="' + TW + '2024/02/T_UI_OperationCH_Guide_YOU_Blue.png" alt="">';
+  var TIME_IMG = '<img class="time" src="' + TW + '2024/02/T_UI_GM_Time_alp.png" alt="">';
+  for (var sl in NAME_CODE) new Image().src = nameUrl(sl);   // preload
+  new Image().src = TW + '2024/02/T_UI_OperationCH_Guide_YOU_Blue.png';
+  new Image().src = TW + '2024/02/T_UI_GM_Time_alp.png';
+
+  var pickTimer = null;
+  function showPick(html, state) {
+    clearTimeout(pickTimer);
+    if (!html) { pickEl.className = ''; return; }
+    pickEl.innerHTML = html;
+    pickEl.className = '';
+    void pickEl.getBoundingClientRect();
     pickEl.className = state;
-    if (state === 'done') setTimeout(function () { if (pickEl.className === 'done') pickEl.className = ''; }, 2000);
+    if (state === 'done') pickTimer = setTimeout(function () { pickEl.className = ''; }, 2000);
+  }
+  function cursorHtml() {
+    var s = GRID[cur.r][cur.c];
+    return YOU_IMG + (s === '?' ? '' : nameHtml(s));
   }
 
   var picking = false, cur = { r: 1, c: 7 }, startT0 = null, startFired = false, pickLast = 0;
@@ -451,13 +522,13 @@
   function pickerInput(p, prev, now) {
     // tahan START 3 detik -> mulai mode pilih karakter
     if (p[START_BTN] && !prev[START_BTN]) {
-      if (picking) { picking = false; showPick('Batal', 'done'); startT0 = null; return; }
+      if (picking) { picking = false; showPick(null); startT0 = null; return; }
       startT0 = now; startFired = false;
     }
     if (!p[START_BTN]) startT0 = null;
     if (startT0 !== null && !startFired && now - startT0 >= HOLD_START_MS) {
       startFired = true; picking = true; cur = { r: 1, c: 7 }; pickLast = now;
-      showPick('Pilih karakter: ' + cellName(), 'on');
+      showPick(cursorHtml(), 'on');
       return;
     }
     if (!picking) return;
@@ -466,15 +537,15 @@
     if (p[13] && !prev[13]) { move(1, 0); moved = true; }
     if (p[14] && !prev[14]) { move(0, -1); moved = true; }
     if (p[15] && !prev[15]) { move(0, 1); moved = true; }
-    if (moved) { pickLast = now; showPick('Pilih karakter: ' + cellName(), 'on'); }
+    if (moved) { pickLast = now; pickEl.innerHTML = cursorHtml(); }
     var confirm = ATK.some(function (a) { return p[a[0]] && !prev[a[0]]; });
     if (confirm) {
       picking = false;
       var s = GRID[cur.r][cur.c];
-      if (s === '?') showPick('Random: background tidak diganti', 'done');
+      if (s === '?') showPick(null);
       else applyChar(s, true);
     } else if (now - pickLast > PICK_TIMEOUT_MS) {
-      picking = false; showPick('Waktu habis', 'done');
+      picking = false; showPick(TIME_IMG, 'done');
     }
   }
 
@@ -531,8 +602,14 @@
     } else if (SHOW_WGF) {
       // notifikasi kecil kalau telat (hanya jika wgf=1)
       label.classList.add('wgf');
-      label.querySelector('.big').textContent = kind === 'dragLate' ? variant.replace(':', ',') : 'WGF';
-      label.querySelector('.small').textContent = 'telat ' + Math.max(f, 1) + ' frame';
+      // notasi pakai ikon TEKKEN 8, angka frame telat pakai sprite angka timer TEKKEN 8
+      var seq = kind === 'dragLate'
+        ? variant.split(':')[0].split(',').map(function () { return TAP_ICON[6]; }).concat([21])
+        : [TAP_ICON[6], NEUTRAL_ICON, TAP_ICON[2], TAP_ICON[3], 21];
+      label.querySelector('.big').innerHTML = seq.map(img).join('');
+      label.querySelector('.small').innerHTML = String(Math.max(f, 1)).split('').map(function (d) {
+        return '<span class="dg" style="background-image:url(' + TW + '2024/02/T_UI_HUD_Timer_Num.png);background-position:-' + (d * 54) + 'px 0"></span>';
+      }).join('');
       restart(label, 'go');
     }
     window.__lastFire = { kind: kind, dt: dt, variant: variant };
