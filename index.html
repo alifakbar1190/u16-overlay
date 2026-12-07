@@ -16,8 +16,9 @@
     stats=0     1 = tampilkan penghitung EWGF / WGF / Dragunov
 
   Gerakan yang dideteksi:
-    EWGF      f,n,d,df:2  (atau f,n,df:2)
-    Dragunov  f,n,f,n,f:2 atau f,n,f:2  (tombol 2 di frame yang sama dengan tap maju terakhir)
+    EWGF      f,n,d,df:2  (atau f,n,df:2)            -> badai petir
+    Dragunov  f,n,f,n,f:2 atau f,n,f:2               -> blue spark
+              (tombol 2 di frame yang sama dengan tap maju terakhir)
     bg=0        0 = tanpa gambar background (panel transparan)
     test=1      mode tes keyboard: panah = arah, I = tombol "2"
 -->
@@ -72,50 +73,18 @@
     20% { transform: translate(-10px, 6px); }  40% { transform: translate(9px,-7px); }
     60% { transform: translate(-6px,-4px); }   80% { transform: translate(5px, 5px); }
   }
-  /* ---------- Efek Dragunov ---------- */
-  #flash.red { animation: flash 0.6s ease-out;
-               background: radial-gradient(circle at 50% 43%, rgba(255,255,255,0.9), rgba(255,30,30,0.55) 25%, rgba(90,0,0,0.5) 60%, rgba(0,0,0,0.3)); }
-  #reticle { position: absolute; left: 411px; top: 80px; width: 300px; height: 300px; z-index: 4;
-             pointer-events: none; opacity: 0; }
-  #reticle.go { animation: aim 1.25s cubic-bezier(.2,.8,.2,1); }
-  @keyframes aim {
-    0%   { opacity: 0; transform: scale(3) rotate(90deg); }
-    22%  { opacity: 1; transform: scale(1) rotate(0deg); }
-    30%  { transform: scale(0.9) rotate(0deg); filter: drop-shadow(0 0 18px #ff2020); }
-    38%  { transform: scale(1.05) rotate(0deg); }
-    80%  { opacity: 1; transform: scale(1) rotate(-8deg); }
-    100% { opacity: 0; transform: scale(1.4) rotate(-15deg); }
+  /* ---------- Efek tambahan ---------- */
+  #panel.quake { animation: quake 0.9s linear; }
+  @keyframes quake {
+    0%,100% { transform: translate(0,0); }
+    5%  { transform: translate(-16px, 10px); }  10% { transform: translate(14px,-12px); }
+    15% { transform: translate(-12px,-8px); }   20% { transform: translate(10px, 12px); }
+    30% { transform: translate(-14px, 6px); }   40% { transform: translate(12px,-10px); }
+    50% { transform: translate(-8px, 8px); }    60% { transform: translate(8px,-6px); }
+    70% { transform: translate(-5px, 4px); }    80% { transform: translate(4px,-3px); }
+    90% { transform: translate(-2px, 2px); }
   }
-  #slashes { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
-  .slash { position: absolute; left: -100px; width: 1322px; height: 7px; opacity: 0;
-           background: linear-gradient(90deg, transparent, #fff 30%, #ff3030 60%, transparent);
-           box-shadow: 0 0 14px #ff2020, 0 0 30px rgba(255,0,0,0.6);
-           animation: slash 0.55s ease-out forwards; }
-  @keyframes slash {
-    0%   { opacity: 1; clip-path: inset(0 100% 0 0); }
-    35%  { opacity: 1; clip-path: inset(0 0 0 0); }
-    100% { opacity: 0; clip-path: inset(0 0 0 60%); }
-  }
-  #label.drag { top: 175px; }
-  #label.drag .big { font: 900 110px/1 "Impact", "Arial Black", sans-serif; letter-spacing: 18px;
-                     color: #fff; -webkit-text-stroke: 3px #8b0000;
-                     text-shadow: 0 0 14px #ff2a2a, 0 0 40px #b00000; }
-  #label.drag .small { font: bold 26px "Consolas", "Courier New", monospace; letter-spacing: 3px;
-                       color: #ffd0d0; text-shadow: 0 0 8px #ff0000; }
-  #label.drag.go { animation: dragIn 1.3s ease-out; }
-  #label.drag.go .big { animation: glitch 0.5s steps(2) 3; }
-  @keyframes dragIn {
-    0%, 18% { opacity: 0; transform: scaleY(0.05); }
-    24%  { opacity: 1; transform: scaleY(1.25); }
-    30%  { transform: scaleY(1); }
-    78%  { opacity: 1; transform: translateX(0); }
-    100% { opacity: 0; transform: translateX(60px); }
-  }
-  @keyframes glitch {
-    0%   { text-shadow: -6px 0 #ff0000, 6px 0 #00e5ff, 0 0 30px #b00000; transform: translateX(-4px); }
-    50%  { text-shadow: 6px 0 #ff0000, -6px 0 #00e5ff, 0 0 30px #b00000; transform: translateX(4px); }
-    100% { text-shadow: 0 0 14px #ff2a2a, 0 0 40px #b00000; transform: none; }
-  }
+  .b.zap { box-shadow: 0 0 18px #3aa0ff, 0 0 40px #5b6cff; border-color: #bfe6ff; }
 
   #stats { position: absolute; right: 36px; top: 30px; z-index: 5; display: none;
            font: bold 20px "Segoe UI", sans-serif; color: #cfe8ff; text-shadow: 0 0 6px #000; }
@@ -125,17 +94,6 @@
 <div id="wrap">
   <div id="panel">
     <canvas id="bolts" width="1122" height="534"></canvas>
-    <div id="flash"></div>
-    <div id="slashes"></div>
-    <svg id="reticle" viewBox="0 0 300 300" fill="none" stroke-linecap="round">
-      <circle cx="150" cy="150" r="120" stroke="#ff2a2a" stroke-width="4" stroke-dasharray="60 16"/>
-      <circle cx="150" cy="150" r="88" stroke="#ffffff" stroke-width="2" opacity="0.8"/>
-      <circle cx="150" cy="150" r="40" stroke="#ff2a2a" stroke-width="3"/>
-      <path d="M150 10 V95 M150 205 V290 M10 150 H95 M205 150 H290" stroke="#ffffff" stroke-width="3"/>
-      <path d="M150 112 V128 M150 172 V188 M112 150 H128 M172 150 H188" stroke="#ff2a2a" stroke-width="3"/>
-      <circle cx="150" cy="150" r="5" fill="#ff2a2a" stroke="none"/>
-      <path d="M40 40 L60 40 M40 40 L40 60 M260 40 L240 40 M260 40 L260 60 M40 260 L60 260 M40 260 L40 240 M260 260 L240 260 M260 260 L260 240" stroke="#ff2a2a" stroke-width="4"/>
-    </svg>
     <div id="label"><span class="big"></span><span class="small"></span></div>
     <div id="stats"></div>
   </div>
@@ -306,7 +264,6 @@
 
   // ---------- Animasi ----------
   var label = document.getElementById('label');
-  var flash = document.getElementById('flash');
   var statsEl = document.getElementById('stats');
   if (SHOW_STATS) statsEl.style.display = 'block';
 
@@ -314,102 +271,206 @@
 
   function fire(kind, dt, variant) {
     var f = Math.round(Math.abs(dt) / FRAME);
-    label.classList.remove('drag');
-    if (kind === 'drag' || kind === 'ewgf') flash.classList.remove('red', 'go');
     if (kind === 'drag') {
       stats.drag++;
-      label.classList.remove('wgf');
-      label.querySelector('.big').textContent = 'EXECUTE';
-      label.querySelector('.small').textContent = 'DRAGUNOV • ' + variant + ' • just frame';
-      dragunovFx();
-    } else if (kind === 'dragLate') {
-      stats.dragLate++;
-      if (SHOW_WGF) {
-        label.classList.add('wgf');
-        label.querySelector('.big').textContent = variant.replace(':', ',');
-        label.querySelector('.small').textContent = 'telat ' + Math.max(f, 1) + ' frame';
-        restart(label, 'go');
-      }
+      blueSpark();
     } else if (kind === 'ewgf') {
       stats.ewgf++;
-      label.classList.remove('wgf');
-      label.querySelector('.big').textContent = 'ELECTRIC!';
-      label.querySelector('.small').textContent = 'EWGF • just frame';
-      restart(label, 'go'); restart(flash, 'go'); restart(panel, 'shake');
-      lightning(650);
+      ewgfStorm();
+    } else if (SHOW_WGF) {
+      // notifikasi kecil kalau telat (hanya jika wgf=1)
+      if (kind === 'dragLate') stats.dragLate++; else stats.wgf++;
+      label.classList.add('wgf');
+      label.querySelector('.big').textContent = kind === 'dragLate' ? variant.replace(':', ',') : 'WGF';
+      label.querySelector('.small').textContent = 'telat ' + Math.max(f, 1) + ' frame';
+      restart(label, 'go');
     } else {
-      stats.wgf++;
-      if (SHOW_WGF) {
-        label.classList.add('wgf');
-        label.querySelector('.big').textContent = 'WGF';
-        label.querySelector('.small').textContent = 'telat ' + Math.max(f, 1) + ' frame';
-        restart(label, 'go');
-      }
+      if (kind === 'dragLate') stats.dragLate++; else stats.wgf++;
     }
     statsEl.textContent = 'EWGF ' + stats.ewgf + '  |  WGF ' + stats.wgf +
                           '  |  DRAG JF ' + stats.drag + '/' + (stats.drag + stats.dragLate);
     window.__lastFire = { kind: kind, dt: dt, variant: variant };
   }
 
-  // ---------- Animasi Dragunov: bidikan sniper + tebasan + glitch merah ----------
-  var reticle = document.getElementById('reticle');
-  var slashes = document.getElementById('slashes');
-  function dragunovFx() {
-    label.classList.add('drag');
-    restart(label, 'go');
-    restart(reticle, 'go');
-    restart(flash, 'red');
-    restart(panel, 'shake');
-    slashes.innerHTML = '';
-    [[-28, 150, 0], [-28, 260, 70], [152, 210, 140]].forEach(function (s) {
-      var d = document.createElement('div');
-      d.className = 'slash';
-      d.style.top = s[1] + 'px';
-      d.style.transform = 'rotate(' + s[0] + 'deg)';
-      d.style.animationDelay = (180 + s[2]) + 'ms';
-      slashes.appendChild(d);
+  // ---------- Mesin efek (canvas) ----------
+  var cv = document.getElementById('bolts'), cx = cv.getContext('2d');
+  var W = cv.width, H = cv.height;
+  var waves = [];     // sambaran petir: {t, life, make(), paths, next}
+  var flashes = [];   // kilatan layar: {t, life, a, color}
+  var sparks = [];    // partikel: {x,y,px,py,vx,vy,t,life,c,w}
+  var rings = [];     // gelombang lingkaran: {x,y,t,life,r}
+  var crackleUntil = 0, running = false, lastT = 0;
+
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+  function center(idx) {
+    var e = els[idx]; if (!e) return [W / 2, H / 2];
+    return [e.offsetLeft + e.offsetWidth / 2, e.offsetTop + e.offsetHeight / 2];
+  }
+
+  // Petir: midpoint displacement + cabang
+  function boltPts(x1, y1, x2, y2, d) {
+    var out = [[x1, y1]];
+    (function rec(ax, ay, bx, by, dd) {
+      if (dd < 5) { out.push([bx, by]); return; }
+      var mx = (ax + bx) / 2 + (Math.random() - 0.5) * dd;
+      var my = (ay + by) / 2 + (Math.random() - 0.5) * dd;
+      rec(ax, ay, mx, my, dd / 2); rec(mx, my, bx, by, dd / 2);
+    })(x1, y1, x2, y2, d);
+    return out;
+  }
+  function bolt(x1, y1, x2, y2, w, depth, list) {
+    var len = Math.hypot(x2 - x1, y2 - y1);
+    var pts = boltPts(x1, y1, x2, y2, Math.max(60, len * 0.35));
+    list.push({ pts: pts, w: w });
+    if (depth < 2) {
+      var nb = depth === 0 ? 3 : 1;
+      for (var i = 0; i < nb; i++) {
+        var k = pts[Math.floor(pts.length * rnd(0.2, 0.8))];
+        var ang = Math.atan2(y2 - y1, x2 - x1) + rnd(-1.1, 1.1);
+        var bl = len * rnd(0.25, 0.5);
+        bolt(k[0], k[1], k[0] + Math.cos(ang) * bl, k[1] + Math.sin(ang) * bl, w * 0.5, depth + 1, list);
+      }
+    }
+  }
+  function strokePath(pts, width, style) {
+    cx.beginPath(); cx.moveTo(pts[0][0], pts[0][1]);
+    for (var i = 1; i < pts.length; i++) cx.lineTo(pts[i][0], pts[i][1]);
+    cx.lineWidth = width; cx.strokeStyle = style; cx.stroke();
+  }
+  function drawBolts(list, a) {
+    cx.lineCap = 'round'; cx.lineJoin = 'round';
+    list.forEach(function (b) {
+      strokePath(b.pts, b.w * 9, 'rgba(70,90,255,' + 0.18 * a + ')');
+      strokePath(b.pts, b.w * 4, 'rgba(120,190,255,' + 0.55 * a + ')');
+      strokePath(b.pts, b.w * 1.6, 'rgba(255,255,255,' + a + ')');
     });
   }
 
-  // Petir procedural di canvas
-  var cv = document.getElementById('bolts'), cx = cv.getContext('2d');
-  var boltUntil = 0;
-  function boltPath(x1, y1, x2, y2, d, out) {
-    if (d < 6) { out.push([x2, y2]); return; }
-    var mx = (x1 + x2) / 2 + (Math.random() - 0.5) * d;
-    var my = (y1 + y2) / 2 + (Math.random() - 0.5) * d;
-    boltPath(x1, y1, mx, my, d / 2, out);
-    boltPath(mx, my, x2, y2, d / 2, out);
-  }
-  function drawBolt(x1, y1, x2, y2, w) {
-    var pts = [[x1, y1]]; boltPath(x1, y1, x2, y2, 160, pts);
-    [[w * 6, 'rgba(90,120,255,0.25)'], [w * 3, 'rgba(140,200,255,0.6)'], [w, '#ffffff']].forEach(function (s) {
-      cx.beginPath(); cx.moveTo(pts[0][0], pts[0][1]);
-      for (var i = 1; i < pts.length; i++) cx.lineTo(pts[i][0], pts[i][1]);
-      cx.lineWidth = s[0]; cx.strokeStyle = s[1]; cx.lineCap = 'round'; cx.stroke();
+  // ---------- EWGF: badai petir ----------
+  function ewgfStorm() {
+    var now = performance.now();
+    var targets = [center(RP), center(13), center(15), center(12)];
+    // 5 gelombang sambaran yang makin rapat
+    [[0, 8], [140, 6], [300, 9], [480, 6], [700, 10]].forEach(function (wv, n) {
+      waves.push({
+        t: now + wv[0], life: 300, next: 0, paths: null,
+        make: function () {
+          var list = [];
+          for (var i = 0; i < wv[1]; i++) {
+            var x = rnd(-40, W + 40), tx, ty;
+            if (i < 2) { var tg = targets[(n + i) % targets.length]; tx = tg[0]; ty = tg[1]; }
+            else { tx = x + rnd(-260, 260); ty = rnd(H * 0.55, H + 30); }
+            bolt(x, -20, tx, ty, rnd(2.5, 4.5), 0, list);
+          }
+          // busur horizontal menyeberangi panel
+          var y = rnd(60, H - 60);
+          bolt(-20, y, W + 20, y + rnd(-120, 120), 2.2, 1, list);
+          return list;
+        }
+      });
+      flashes.push({ t: now + wv[0], life: 160, a: n === 0 || n === 4 ? 0.85 : 0.55,
+                     color: n % 2 ? '150,190,255' : '230,240,255' });
     });
-    // cabang kecil
-    if (w > 1.5) {
-      var k = pts[Math.floor(pts.length * (0.3 + Math.random() * 0.4))];
-      drawBolt(k[0], k[1], k[0] + (Math.random() - 0.5) * 300, k[1] + 80 + Math.random() * 150, w / 2);
+    rings.push({ x: center(RP)[0], y: center(RP)[1], t: now + 700, life: 500, r: 520, color: '140,200,255' });
+    crackleUntil = now + 1300;
+    restart(panel, 'quake');
+    start();
+  }
+
+  // ---------- Dragunov f,f,f:2: blue spark ----------
+  function blueSpark() {
+    var now = performance.now(), c = center(RP);
+    var cols = ['255,255,255', '170,235,255', '90,180,255', '70,110,255'];
+    for (var i = 0; i < 130; i++) {
+      var a = rnd(0, Math.PI * 2), s = rnd(3, 17);
+      sparks.push({ x: c[0], y: c[1], px: c[0], py: c[1], vx: Math.cos(a) * s, vy: Math.sin(a) * s - 2,
+                    t: now + rnd(0, 60), life: rnd(450, 1000), c: cols[i % cols.length], w: rnd(1.5, 3.5) });
+    }
+    rings.push({ x: c[0], y: c[1], t: now, life: 420, r: 190, color: '120,200,255' });
+    rings.push({ x: c[0], y: c[1], t: now + 90, life: 480, r: 120, color: '255,255,255' });
+    var btn = els[RP];
+    if (btn) { btn.classList.add('zap'); setTimeout(function () { btn.classList.remove('zap'); }, 450); }
+    start();
+  }
+
+  function start() {
+    if (running) return;
+    running = true; lastT = performance.now();
+    requestAnimationFrame(loop);
+  }
+
+  function loop() {
+    var now = performance.now(), step = Math.min(3, (now - lastT) / FRAME); lastT = now;
+    cx.clearRect(0, 0, W, H);
+    cx.globalCompositeOperation = 'lighter';
+
+    // kilatan layar
+    flashes = flashes.filter(function (f) {
+      var age = now - f.t; if (age < 0) return true; if (age > f.life) return false;
+      cx.fillStyle = 'rgba(' + f.color + ',' + (f.a * (1 - age / f.life)) + ')';
+      cx.fillRect(0, 0, W, H);
+      return true;
+    });
+
+    // sambaran petir (bentuk diacak ulang tiap ~45 ms supaya berkedip)
+    waves = waves.filter(function (w) {
+      var age = now - w.t; if (age < 0) return true; if (age > w.life) return false;
+      if (!w.paths || now >= w.next) { w.paths = w.make(); w.next = now + 45; }
+      var a = age < 60 ? 1 : 1 - (age - 60) / (w.life - 60);
+      drawBolts(w.paths, Math.max(0, a) * (0.75 + Math.random() * 0.25));
+      return true;
+    });
+
+    // percikan listrik kecil di tepi panel selama badai
+    if (now < crackleUntil) {
+      var list = [];
+      for (var i = 0; i < 4; i++) {
+        var side = Math.floor(rnd(0, 4)), x, y;
+        if (side === 0) { x = rnd(0, W); y = 0; } else if (side === 1) { x = W; y = rnd(0, H); }
+        else if (side === 2) { x = rnd(0, W); y = H; } else { x = 0; y = rnd(0, H); }
+        bolt(x, y, x + rnd(-140, 140), y + rnd(-140, 140), 1.2, 2, list);
+      }
+      drawBolts(list, rnd(0.4, 0.9));
+    }
+
+    // gelombang lingkaran
+    rings = rings.filter(function (r) {
+      var age = now - r.t; if (age < 0) return true; if (age > r.life) return false;
+      var p = age / r.life;
+      cx.beginPath(); cx.arc(r.x, r.y, r.r * (1 - Math.pow(1 - p, 3)), 0, Math.PI * 2);
+      cx.lineWidth = 10 * (1 - p) + 1; cx.strokeStyle = 'rgba(' + r.color + ',' + (1 - p) + ')'; cx.stroke();
+      if (age < 120) {
+        var g = cx.createRadialGradient(r.x, r.y, 0, r.x, r.y, 160);
+        g.addColorStop(0, 'rgba(200,235,255,' + 0.9 * (1 - age / 120) + ')');
+        g.addColorStop(1, 'rgba(60,120,255,0)');
+        cx.fillStyle = g; cx.fillRect(r.x - 160, r.y - 160, 320, 320);
+      }
+      return true;
+    });
+
+    // partikel percikan
+    cx.lineCap = 'round';
+    sparks = sparks.filter(function (s) {
+      var age = now - s.t; if (age < 0) return true; if (age > s.life) return false;
+      var k = Math.pow(0.93, step);
+      s.px = s.x; s.py = s.y;
+      s.vx *= k; s.vy = s.vy * k + 0.32 * step;
+      s.x += s.vx * step; s.y += s.vy * step;
+      var a = 1 - age / s.life;
+      cx.beginPath(); cx.moveTo(s.px - s.vx * 1.5, s.py - s.vy * 1.5); cx.lineTo(s.x, s.y);
+      cx.lineWidth = s.w * 3 * a; cx.strokeStyle = 'rgba(60,120,255,' + 0.35 * a + ')'; cx.stroke();
+      cx.lineWidth = s.w * a; cx.strokeStyle = 'rgba(' + s.c + ',' + a + ')'; cx.stroke();
+      return true;
+    });
+
+    cx.globalCompositeOperation = 'source-over';
+    if (waves.length || flashes.length || sparks.length || rings.length || now < crackleUntil) {
+      requestAnimationFrame(loop);
+    } else {
+      cx.clearRect(0, 0, W, H); running = false;
     }
   }
-  function lightning(ms) {
-    boltUntil = performance.now() + ms;
-    (function frame() {
-      var left = boltUntil - performance.now();
-      cx.clearRect(0, 0, cv.width, cv.height);
-      if (left <= 0) return;
-      cx.globalAlpha = Math.min(1, left / 250);
-      cx.globalCompositeOperation = 'lighter';
-      for (var i = 0; i < 4; i++) {
-        var x = 100 + Math.random() * 922;
-        drawBolt(x, -10, x + (Math.random() - 0.5) * 400, 300 + Math.random() * 240, 3);
-      }
-      cx.globalCompositeOperation = 'source-over';
-      setTimeout(function () { requestAnimationFrame(frame); }, 45);
-    })();
-  }
+
   window.__fire = fire; // untuk tes manual dari console
 })();
 </script>
