@@ -7,7 +7,9 @@
   U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist).
 
   Parameter URL (opsional, gabungkan dengan &):
-    scale=0.5   ukuran overlay (default 1 = 1122x534 px)
+    (ukuran)    overlay otomatis menyesuaikan ukuran Browser Source (rasio 1122:534).
+    fit=0       matikan penyesuaian otomatis dan pakai scale=...
+    scale=0.5   hanya berlaku bersama fit=0 (1 = 1122x534 px)
     side=auto   arah hadap: auto (dua sisi), 1 (kiri/hadap kanan), 2 (kanan/hadap kiri)
     rp=3        indeks tombol gamepad untuk "2" (Right Punch). Standar XInput:
                 0=A 1=B 2=X 3=Y 4=LB 5=RB 6=LT 7=RT
@@ -24,7 +26,7 @@
 -->
 <style>
   html, body { margin: 0; background: transparent; overflow: hidden; }
-  #wrap { transform-origin: 0 0; }
+  #wrap { position: absolute; left: 0; top: 0; width: 1122px; height: 534px; transform-origin: 0 0; }
   #panel {
     position: relative; width: 1122px; height: 534px; border-radius: 40px; overflow: hidden;
     background:
@@ -110,7 +112,17 @@
   var MOTION_MS = 300;                                // batas waktu f,n,(d),df
   var FRAME = 1000 / 60;
 
-  document.getElementById('wrap').style.transform = 'scale(' + SCALE + ')';
+  // Ukuran: default menyesuaikan otomatis ke ukuran Browser Source, di tengah.
+  var wrapEl = document.getElementById('wrap');
+  function layout() {
+    if (q.get('fit') === '0') { wrapEl.style.transform = 'scale(' + SCALE + ')'; return; }
+    var iw = window.innerWidth, ih = window.innerHeight;
+    var s = Math.min(iw / 1122, ih / 534);
+    var x = (iw - 1122 * s) / 2, y = (ih - 534 * s) / 2;
+    wrapEl.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + s + ')';
+  }
+  layout();
+  addEventListener('resize', layout);
   if (q.get('bg') === '0') document.getElementById('panel').classList.add('nobg');
 
   // ---------- Layout tombol (sama dengan versi CSS) ----------
