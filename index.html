@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=block">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@800;900&display=block">
 <!--
-  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 33.
+  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 34.
 
   Parameter URL (opsional, gabungkan dengan &):
     (ukuran)    overlay otomatis menyesuaikan ukuran Browser Source (rasio 1122:534).
@@ -221,6 +221,11 @@
     transform: skewX(-15deg);
     background: linear-gradient(90deg, rgba(224,16,47,0), #e0102f 30%, #fff 50%, #e0102f 70%, rgba(224,16,47,0));
     box-shadow: 0 0 34px 10px rgba(224,16,47,0.55); }
+  /* nama karakter raksasa di belakang karakter (di atas background, di bawah gambar karakter) */
+  #bgname { position: absolute; left: 50%; top: 40%; transform: translate(-50%,-50%); display: none; pointer-events: none;
+    opacity: 0.8; white-space: nowrap; filter: drop-shadow(0 0 40px rgba(255,40,100,0.35)); }
+  #bgname img { display: block; width: 94vw; max-height: 78vh; object-fit: contain; }
+  #bgname .tname { font-size: 20vw; line-height: 1; }
   #shade { position: absolute; inset: 0; z-index: 1; display: none; background: rgba(0,0,0,0.35); pointer-events: none; }
 
   /* ---------- Counter streak EWGF ---------- */
@@ -766,6 +771,8 @@
   var bgImg = document.createElement('div'); bgImg.id = 'bgimg';
   full.appendChild(bgBlur);
   full.appendChild(bgImg);
+  var bgName = document.createElement('div'); bgName.id = 'bgname';
+  full.appendChild(bgName);
   full.appendChild(charImg);
   full.appendChild(shade);
 
@@ -820,7 +827,7 @@
     var old = document.createElement('div'); old.className = 'bgold';
     var cs = getComputedStyle(full);
     ['backgroundColor', 'backgroundImage', 'backgroundSize', 'backgroundPosition', 'backgroundRepeat'].forEach(function (k) { old.style[k] = cs[k]; });
-    [bgBlur, bgImg, charImg, shade].forEach(function (el) {
+    [bgBlur, bgImg, bgName, charImg, shade].forEach(function (el) {
       if (getComputedStyle(el).display !== 'none') old.appendChild(el.cloneNode(true));
     });
     full.insertBefore(old, intro);
@@ -852,6 +859,7 @@
     if (!CHARS[slug]) {
       full.style.background = defaultBg; charImg.style.display = 'none'; shade.style.display = 'none';
       bgBlur.style.display = bgImg.style.display = 'none';
+      setBgName(null);
       return;
     }
     var oldBg = (announce && q.get('bgfx') !== '0') ? snapBg() : null;
@@ -869,6 +877,7 @@
     try { localStorage.setItem('u16-char', slug); } catch (e) {}
     if (announce) showPick(nameHtml(slug), 'done');
     if (oldBg) bgTransition(oldBg);
+    if (announce) nameToBg(slug); else setBgName(slug);
     window.__char = slug;
     panel.classList.toggle('ice', slug === 'dragunov');   // tombol bertema es untuk Dragunov
     if (slug === 'dragunov' && announce) playIntro(); else stopIntro();
@@ -913,6 +922,45 @@
     var u = nameUrl(slug);
     return u ? '<img class="nm" src="' + u + '" alt="">' : '<span class="tname">' + (SHORT[slug] || CHARS[slug][0]) + '</span>';
   }
+  // ---------- Nama karakter jadi background (di belakang karakter) ----------
+  function bgNameHtml(slug) {
+    var u = nameUrl(slug);
+    return u ? '<img src="' + u.replace('-768x351', '-1536x702') + '" onerror="this.onerror=null;this.src=\'' + u + '\'" alt="">'
+             : '<span class="tname">' + (SHORT[slug] || CHARS[slug][0]) + '</span>';
+  }
+  var bgNameTimer = null;
+  function setBgName(slug) {
+    clearTimeout(bgNameTimer);
+    if (bgName.getAnimations) bgName.getAnimations().forEach(function (a) { a.cancel(); });
+    if (!slug || q.get('bgname') === '0') { bgName.style.display = 'none'; bgName.innerHTML = ''; return; }
+    bgName.innerHTML = bgNameHtml(slug); bgName.style.display = 'block';
+  }
+  // setelah dipilih: nama di tengah layar terbang mengecil ke belakang karakter dan menetap jadi background
+  function nameToBg(slug) {
+    setBgName(null);
+    if (q.get('bgname') === '0') return;
+    bgNameTimer = setTimeout(function () {
+      var src = pickEl.querySelector('.nm, .tname');
+      var r1 = src ? src.getBoundingClientRect() : null;
+      setBgName(slug);
+      var r2 = bgName.getBoundingClientRect();
+      var from = 'translate(-50%,-50%) scale(0.4)';
+      if (r1 && r1.width && r2.width) {
+        var dx = (r1.left + r1.width / 2) - (r2.left + r2.width / 2), dy = (r1.top + r1.height / 2) - (r2.top + r2.height / 2);
+        from = 'translate(-50%,-50%) translate(' + dx + 'px,' + dy + 'px) scale(' + (r1.width / r2.width) + ')';
+      }
+      bgName.animate([
+        { transform: from, opacity: 1, filter: 'brightness(1.6) drop-shadow(0 0 30px rgba(255,40,100,0.9))' },
+        { transform: 'translate(-50%,-50%) scale(1.08)', opacity: 0.9, offset: 0.7 },
+        { transform: 'translate(-50%,-50%) scale(1)', opacity: 0.8, filter: 'brightness(1) drop-shadow(0 0 40px rgba(255,40,100,0.35))' }
+      ], { duration: 1000, easing: 'cubic-bezier(.55,0,.2,1)' });
+      // nama di depan menghilang bersamaan
+      clearTimeout(pickTimer);
+      pickEl.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(0.85)' }], { duration: 350, easing: 'ease-in', fill: 'forwards' })
+        .onfinish = function () { pickEl.className = ''; pickEl.getAnimations().forEach(function (a) { a.cancel(); }); };
+    }, 1000);
+  }
+
   var TIME_IMG = '<img class="time" src="' + TW + '2024/02/T_UI_GM_Time_alp.png" alt="">';
   for (var sl in NAME_CODE) new Image().src = nameUrl(sl);   // preload
   new Image().src = TW + '2024/02/T_UI_GM_Time_alp.png';
