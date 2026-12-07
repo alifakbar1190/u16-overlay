@@ -5,7 +5,7 @@
 <title>U16 Overlay + EWGF</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=block">
 <!--
-  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 23.
+  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 24.
 
   Parameter URL (opsional, gabungkan dengan &):
     (ukuran)    overlay otomatis menyesuaikan ukuran Browser Source (rasio 1122:534).
@@ -16,7 +16,9 @@
     lp=2 rp=3 lk=0 rk=1
                 indeks tombol gamepad untuk 1 (LP), 2 (RP), 3 (LK), 4 (RK). Standar XInput:
                 0=A 1=B 2=X 3=Y 4=LB 5=RB 6=LT 7=RT
-    jf=15       toleransi just frame df & tombol dalam ms (default 15; 1 frame = 16,7)
+    jfe=20.5    toleransi just frame: tombol boleh DULUAN dari arah sampai sekian ms (default 20.5)
+    jfl=9       toleransi just frame: tombol boleh TELAT dari arah sampai sekian ms (default 9)
+    jf=..       isi jfe dan jfl sekaligus dengan angka yang sama
     motion=400  batas waktu gerakan f,n,(d),df dalam ms
     cal=1       mode kalibrasi: tampilkan selisih ms tiap percobaan just frame, tandai hasil game
                 (RT/E = keluar JF, LT/W = keluar biasa) lalu dapat rekomendasi jf. "Pakai" menyimpan
@@ -229,12 +231,17 @@
   var RP = parseInt(q.get('rp') || '3', 10);         // tombol "2"
   var LK = parseInt(q.get('lk') || '0', 10);         // tombol "3"
   var RK = parseInt(q.get('rk') || '1', 10);         // tombol "4"
-  // Just frame: tombol harus di frame yang SAMA dengan frame pertama df (0 frame toleransi).
-  // Batas frame game tidak diketahui overlay; selisih <= 12 ms masih cukup mungkin jatuh di
-  // frame yang sama (sedikit dilonggarkan supaya EWGF asli tidak terlewat).
-  // urutan: jf= di URL > hasil kalibrasi tersimpan > 15
-  var savedJf = null; try { savedJf = localStorage.getItem('u16-jf'); } catch (e) {}
-  var JF_MS = parseFloat(q.get('jf') || savedJf || '15');
+  // Just frame: tombol harus di frame yang SAMA dengan frame pertama df.
+  // Batas frame game tidak diketahui overlay, jadi dipakai jendela waktu yang TIDAK simetris:
+  //   JF_EARLY = boleh berapa ms tombol DULUAN dari arah
+  //   JF_LATE  = boleh berapa ms tombol TELAT dari arah
+  // Default dari kalibrasi U16 (57 percobaan): duluan sampai ~20,5 ms masih EWGF, telat >= ~9 ms sudah WGF.
+  // urutan: jfe=/jfl= di URL > jf= di URL (dua-duanya) > hasil kalibrasi tersimpan > default
+  var savedE = null, savedL = null, savedJf = null;
+  try { savedE = localStorage.getItem('u16-jfe'); savedL = localStorage.getItem('u16-jfl'); savedJf = localStorage.getItem('u16-jf'); } catch (e) {}
+  var JF_EARLY = parseFloat(q.get('jfe') || q.get('jf') || savedE || savedJf || '20.5');
+  var JF_LATE = parseFloat(q.get('jfl') || q.get('jf') || savedL || savedJf || '9');
+  function inJF(d) { return d >= -JF_EARLY && d <= JF_LATE; }
   var SHOW_WGF = q.get('wgf') === '1';
   var SHOW_HIST = q.get('hist') !== '0';
   var MOTION_MS = parseFloat(q.get('motion') || '400'); // batas waktu f,n,(d),df (~24 frame, longgar)
@@ -381,7 +388,7 @@
     var h = seenHist(raw);
     if (!h.length || h[h.length - 1].dir !== 3) return null;
     // gerakan longgar: f, n, [d], df  (d boleh ada / tidak, jeda antar arah bebas asal total <= MOTION_MS)
-    // yang ketat hanya tombolnya: harus di frame yang sama dengan frame pertama df (lihat JF_MS)
+    // yang ketat hanya tombolnya: harus di frame yang sama dengan frame pertama df (lihat JF_EARLY / JF_LATE)
     var i = h.length - 2;
     if (i >= 0 && h[i].dir === 2) i--;           // d opsional
     if (i < 0 || h[i].dir !== 5) return null;    // harus netral
@@ -424,7 +431,7 @@
     for (var b = 0; b < btns.length; b++) {
       if (btns[b][0] === null) continue;
       var d = btns[b][0] - e.t;                  // + = tombol setelah arah
-      if (Math.abs(d) <= JF_MS) {
+      if (inJF(d)) {
         lockSide = fr; lockT = now;
         useAll(); fire(kind, d, e.variant, btns[b][1]);
         return;
@@ -432,7 +439,7 @@
     }
     if (lastRP === null || kind === 'fc') return;
     var dt = lastRP - e.t;
-    if (dt > JF_MS && dt <= 150 && now === lastRP && dir === (kind === 'ewgf' ? 3 : 6)) {
+    if (dt > JF_LATE && dt <= 150 && now === lastRP && dir === (kind === 'ewgf' ? 3 : 6)) {
       useAll(); fire(kind === 'ewgf' ? 'wgf' : 'dragLate', dt, e.variant);
     }
   }
@@ -1064,37 +1071,39 @@
       return { kind: r.kind, d: r.d, game: r.game, pt: -1 - i };
     }); } catch (e) { calRecs = []; }
   }
-  // batas jf terbaik: paling sedikit salah tebak terhadap hasil game
+  // jendela terbaik (duluan E ms, telat L ms): paling sedikit salah tebak terhadap hasil game
   function calRecommend() {
     var lab = calRecs.filter(function (r) { return r.game !== null; });
     if (lab.length < 4) return { n: lab.length };
-    var bestErr = Infinity, list = [];
-    for (var T = 0; T <= 33; T += 0.5) {
+    var bestErr = Infinity, ties = [];
+    for (var E = 0; E <= 40; E += 0.5) for (var L = 0; L <= 40; L += 0.5) {
       var err = 0;
-      lab.forEach(function (r) { var inside = Math.abs(r.d) <= T; if (inside !== r.game) err++; });
-      if (err < bestErr) { bestErr = err; list = [T]; } else if (err === bestErr) list.push(T);
+      for (var i = 0; i < lab.length; i++) {
+        var inside = lab[i].d >= -E && lab[i].d <= L;
+        if (inside !== lab[i].game) err++;
+      }
+      if (err < bestErr) { bestErr = err; ties = [[E, L]]; } else if (err === bestErr) ties.push([E, L]);
     }
-    var T2 = list[Math.floor(list.length / 2)];
-    var maxJ = null, minN = null;
-    lab.forEach(function (r) {
-      var a = Math.abs(r.d);
-      if (r.game && (maxJ === null || a > maxJ)) maxJ = a;
-      if (!r.game && (minN === null || a < minN)) minN = a;
-    });
-    return { n: lab.length, jf: Math.max(4, T2), err: bestErr, maxJ: maxJ, minN: minN };
+    // dari semua pilihan yang sama bagusnya, ambil jendela tersempit (tidak melebar ke area tanpa data)
+    var pick = ties[0];
+    ties.forEach(function (t) { if (t[0] + t[1] < pick[0] + pick[1]) pick = t; });
+    return { n: lab.length, e: Math.max(2, pick[0]), l: Math.max(2, pick[1]), err: bestErr };
   }
   function fmt(d) { return (d > 0 ? '+' : '') + d.toFixed(1) + ' ms'; }
-  function calUrl(jf) {
-    var u = new URLSearchParams(location.search); u.delete('cal'); u.delete('test'); u.set('jf', jf);
+  function calUrl(e, l) {
+    var u = new URLSearchParams(location.search);
+    ['cal', 'test', 'jf'].forEach(function (k) { u.delete(k); });
+    u.set('jfe', e); u.set('jfl', l);
     return location.origin + location.pathname + '?' + u.toString();
   }
   function calRender() {
     if (!calEl) return;
     var last = calRecs[calRecs.length - 1], rec = calRecommend(), h = '';
     h += '<h3>KALIBRASI JUST FRAME</h3>';
-    h += '<div class="mut">toleransi sekarang: <b style="color:#fff">jf = ' + JF_MS + ' ms</b> (' + (JF_MS / FRAME).toFixed(2) + ' frame)</div>';
+    h += '<div class="mut">toleransi sekarang: tombol <b style="color:#fff">duluan ' + JF_EARLY + ' ms</b> · ' +
+         '<b style="color:#fff">telat ' + JF_LATE + ' ms</b></div>';
     if (last) {
-      var ov = Math.abs(last.d) <= JF_MS;
+      var ov = inJF(last.d);
       h += '<div class="last"><span class="ms">' + fmt(last.d) + '</span><span class="vd ' + (ov ? 'ok' : 'bad') + '">' +
            (ov ? KIND_NAME[last.kind] : 'BIASA') + '</span></div>';
       h += '<div class="mut">' + (last.d >= 0 ? 'tombol sesudah arah' : 'tombol sebelum arah') + ' · ' +
@@ -1106,26 +1115,25 @@
          '<b>RT</b> / tombol <b>E</b> = keluar EWGF / blue spark &nbsp;·&nbsp; <b>LT</b> / tombol <b>W</b> = keluar WGF / biasa</div>';
     h += '<div class="btns"><button class="e" data-a="e">EWGF di game</button><button class="w" data-a="w">Biasa di game</button></div>';
     h += '<div class="rec">';
-    if (rec.jf === undefined) {
+    if (rec.e === undefined) {
       h += 'Tandai minimal 4 percobaan (sekarang ' + rec.n + ') untuk rekomendasi. Usahakan ada yang EWGF dan yang biasa.';
     } else {
-      h += 'Rekomendasi: <b style="font-size:18px">jf = ' + rec.jf + ' ms</b> (' + rec.err + ' salah dari ' + rec.n + ')<br>';
-      h += '<span class="mut">EWGF terjauh di game: ' + (rec.maxJ === null ? '-' : rec.maxJ.toFixed(1) + ' ms') +
-           ' · biasa terdekat: ' + (rec.minN === null ? '-' : rec.minN.toFixed(1) + ' ms') + '</span>';
-      h += '<div class="btns"><button class="go" data-a="use">Pakai jf = ' + rec.jf + '</button></div>';
-      h += '<div class="mut">URL untuk OBS:</div><div class="url">' + calUrl(rec.jf) + '</div>';
+      h += 'Rekomendasi: tombol <b style="font-size:17px">duluan ' + rec.e + ' ms</b> · <b style="font-size:17px">telat ' + rec.l +
+           ' ms</b><br><span class="mut">' + rec.err + ' salah dari ' + rec.n + ' percobaan bertanda</span>';
+      h += '<div class="btns"><button class="go" data-a="use">Pakai ini</button></div>';
+      h += '<div class="mut">URL untuk OBS:</div><div class="url">' + calUrl(rec.e, rec.l) + '</div>';
     }
     h += '</div>';
     h += '<table><tr><th>#</th><th>jurus</th><th>selisih</th><th>overlay</th><th>game</th></tr>';
     for (var i = calRecs.length - 1, n = 0; i >= 0 && n < 10; i--, n++) {
-      var r = calRecs[i], o = Math.abs(r.d) <= JF_MS;
+      var r = calRecs[i], o = inJF(r.d);
       var miss = r.game !== null && r.game !== o;
       h += '<tr' + (miss ? ' class="miss"' : '') + '><td>' + (i + 1) + '</td><td>' + KIND_NAME[r.kind] + '</td><td>' + fmt(r.d) +
            '</td><td class="' + (o ? 'ok' : 'mut') + '">' + (o ? 'JF' : 'biasa') + '</td><td>' +
            (r.game === null ? '<span class="mut">?</span>' : r.game ? '<span class="ok">JF</span>' : '<span class="bad">biasa</span>') + '</td></tr>';
     }
     h += '</table>';
-    h += '<div class="btns" style="margin-top:8px"><button data-a="clear">Hapus data</button><button data-a="def">jf default (15)</button></div>';
+    h += '<div class="btns" style="margin-top:8px"><button data-a="clear">Hapus data</button><button data-a="def">Kembali ke default (20.5 / 9)</button></div>';
     calEl.innerHTML = h;
   }
   if (CAL) {
@@ -1137,11 +1145,16 @@
       if (a === 'e') calMark(true);
       else if (a === 'w') calMark(false);
       else if (a === 'use') {
-        var r = calRecommend(); if (r.jf === undefined) return;
-        JF_MS = r.jf; try { localStorage.setItem('u16-jf', String(r.jf)); } catch (e) {}
+        var r = calRecommend(); if (r.e === undefined) return;
+        JF_EARLY = r.e; JF_LATE = r.l;
+        try { localStorage.setItem('u16-jfe', String(r.e)); localStorage.setItem('u16-jfl', String(r.l)); localStorage.removeItem('u16-jf'); } catch (e) {}
         calRender();
       } else if (a === 'clear') { calRecs = []; calSave(); calRender(); }
-      else if (a === 'def') { JF_MS = parseFloat(q.get('jf') || '15'); try { localStorage.removeItem('u16-jf'); } catch (e) {} calRender(); }
+      else if (a === 'def') {
+        JF_EARLY = 20.5; JF_LATE = 9;
+        try { ['u16-jf', 'u16-jfe', 'u16-jfl'].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
+        calRender();
+      }
     });
     addEventListener('keydown', function (e) {
       if (e.code === 'KeyE') calMark(true);
@@ -1149,7 +1162,7 @@
     });
     calRender();
   }
-  window.__cal = function () { return { jf: JF_MS, recs: calRecs, rec: calRecommend() }; };
+  window.__cal = function () { return { early: JF_EARLY, late: JF_LATE, recs: calRecs, rec: calRecommend() }; };
 })();
 </script>
 </body>
