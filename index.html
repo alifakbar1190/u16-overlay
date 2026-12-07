@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>U16 Overlay + EWGF</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=block">
 <!--
   U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist).
 
@@ -48,16 +49,9 @@
   .b.s { width: 80px; height: 80px; line-height: 72px; font-size: 20px; }
   .b.t { width: 56px; height: 56px; line-height: 48px; font-size: 13px; }
   .b.on { background: #ffcc00; border-color: #fff4b0; color: #15161a; }
-  .b img { width: 64px; height: 64px; margin: 14px auto 0; display: block; }
-  .b.s img { width: 52px; height: 52px; margin-top: 10px; }
-  /* tombol tanpa aset: huruf miring metalik ala nama karakter TEKKEN 8 */
-  .b .tx, .tname { font-family: "Impact", "Arial Narrow Bold", sans-serif; font-style: italic; font-weight: 900;
-         text-transform: uppercase; color: transparent; -webkit-background-clip: text; background-clip: text;
-         background-image: linear-gradient(#ffffff, #d6ecfa 45%, #8fb4d0 55%, #e8f6ff); -webkit-text-stroke: 1px #3d9fe0; }
-  .b .tx { font-size: 30px; letter-spacing: 1px; }
-  .b.s .tx { font-size: 26px; }
-  .b.t .tx { font-size: 15px; -webkit-text-stroke: 0.5px #3d9fe0; }
-  .b.on .tx { background-image: linear-gradient(#3a2400, #15161a); -webkit-text-stroke: 0; }
+  /* nama tanpa aset: huruf kuas pink ala nama intro TEKKEN 8 */
+  .tname { font-family: "Permanent Marker", "Impact", sans-serif; text-transform: uppercase; color: #ff2a63;
+           transform: rotate(-4deg); display: inline-block; filter: drop-shadow(0 0 12px rgba(255,40,100,0.55)); }
 
   /* ---------- Efek EWGF ---------- */
   #bolts { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
@@ -108,21 +102,17 @@
   #shade { position: absolute; inset: 0; z-index: 1; display: none; background: rgba(0,0,0,0.35); pointer-events: none; }
 
   /* ---------- Mode pilih karakter ---------- */
-  #pick { position: absolute; left: 0; right: 0; top: 190px; height: 150px; z-index: 6; display: none;
-          align-items: center; justify-content: center; gap: 18px; pointer-events: none;
-          background: linear-gradient(90deg, transparent, rgba(5,8,18,0.85) 20%, rgba(5,8,18,0.85) 80%, transparent); }
+  #pick { position: absolute; left: 0; right: 0; top: 120px; height: 290px; z-index: 6; display: none;
+          align-items: center; justify-content: center; pointer-events: none;
+          background: radial-gradient(ellipse 50% 50% at 50% 50%, rgba(10,8,16,0.8), rgba(10,8,16,0.55) 60%, transparent); }
   #pick.on, #pick.done { display: flex; }
-  #pick .you { height: 66px; }
-  #pick .nm { height: 92px; filter: drop-shadow(0 0 10px rgba(80,170,255,0.6)); }
-  #pick .tname { font-size: 84px; line-height: 1; letter-spacing: 2px; }
-  #pick .time { height: 150px; }
-  #pick.on .you { animation: blink 0.9s ease-in-out infinite alternate; }
-  #pick.done { background: linear-gradient(90deg, transparent, rgba(30,20,0,0.8) 20%, rgba(30,20,0,0.8) 80%, transparent);
-               animation: namePop 0.35s ease-out; }
-  #pick.done .nm { height: 112px; filter: drop-shadow(0 0 14px rgba(255,190,40,0.8)); }
-  #pick.done .tname { font-size: 100px; }
-  @keyframes blink { from { opacity: 0.55; } to { opacity: 1; } }
-  @keyframes namePop { 0% { transform: scale(1.6) skewX(-10deg); opacity: 0; } 60% { transform: scale(0.97); opacity: 1; } 100% { transform: none; } }
+  #pick .nm { height: 250px; filter: drop-shadow(0 0 12px rgba(255,40,100,0.45)); }
+  #pick .tname { font-size: 140px; line-height: 1; }
+  #pick .time { height: 220px; }
+  #pick.done { animation: namePop 0.35s ease-out; }
+  #pick.done .nm { height: 290px; filter: drop-shadow(0 0 20px rgba(255,40,100,0.8)); }
+  #pick.done .tname { font-size: 160px; }
+  @keyframes namePop { 0% { transform: scale(1.35) skewX(-10deg); } 60% { transform: scale(0.97); } 100% { transform: none; } }
   /* angka frame (sprite timer TEKKEN 8: 10 digit x 160px) */
   .dg { display: inline-block; width: 54px; height: 70px; background-size: 540px 70px; background-repeat: no-repeat; }
   #label .big img { height: 96px; width: 96px; vertical-align: middle; }
@@ -201,7 +191,7 @@
     var d = document.createElement('div');
     d.className = 'b' + (b.cls ? ' ' + b.cls : '');
     d.style.left = b.x + 'px'; d.style.top = b.y + 'px';
-    d.textContent = b.label;
+    d.title = b.label;   // tombol dibiarkan polos abu-abu (tanpa tulisan)
     panel.appendChild(d);
     els[b.idx] = d;
   });
@@ -310,15 +300,6 @@
   if (!SHOW_HIST) histEl.style.display = 'none';
   for (var ic = 3; ic <= 35; ic++) if (ic !== 19) new Image().src = iconUrl(ic);   // preload
 
-  // Label tombol: arah dan tombol serang pakai ikon notasi TEKKEN 8,
-  // tombol lain (tidak ada asetnya) pakai huruf miring metalik.
-  var BTN_ICON = { 14: TAP_ICON[4], 13: TAP_ICON[2], 15: TAP_ICON[6], 12: TAP_ICON[8] };
-  ATK.forEach(function (a) { BTN_ICON[a[0]] = 19 + a[1]; });
-  LAYOUT.forEach(function (b) {
-    var d = els[b.idx];
-    d.innerHTML = BTN_ICON[b.idx] ? '<img src="' + iconUrl(BTN_ICON[b.idx]) + '" alt="' + b.label + '">'
-                                   : '<span class="tx">' + b.label + '</span>';
-  });
 
   var entries = [], noteDir = 5, dirEntry = null, dirT0 = 0;
 
@@ -474,7 +455,7 @@
     var c = NAME_CODE[slug]; if (!c) return null;
     if (c.indexOf('/') < 0) c = '2024/02/' + c;
     var i = c.lastIndexOf('/');
-    return TW + c.slice(0, i) + '/T_UI_CS_Character_Name_' + c.slice(i + 1) + '.png';
+    return TW + c.slice(0, i) + '/T_UI_Makuai_Character_Name_' + c.slice(i + 1) + '-768x351.png';   // versi kecil (~300 KB, aslinya 5,8 MB)
   }
   // Karakter DLC terbaru belum ada asetnya di situs itu: tulis dengan gaya yang mirip.
   var SHORT = { 'armor-king': 'Armor King', 'miary-zo': 'Miary Zo', kunimitsu: 'Kunimitsu', bob: 'Bob',
@@ -483,10 +464,8 @@
     var u = nameUrl(slug);
     return u ? '<img class="nm" src="' + u + '" alt="">' : '<span class="tname">' + (SHORT[slug] || CHARS[slug][0]) + '</span>';
   }
-  var YOU_IMG = '<img class="you" src="' + TW + '2024/02/T_UI_OperationCH_Guide_YOU_Blue.png" alt="">';
   var TIME_IMG = '<img class="time" src="' + TW + '2024/02/T_UI_GM_Time_alp.png" alt="">';
   for (var sl in NAME_CODE) new Image().src = nameUrl(sl);   // preload
-  new Image().src = TW + '2024/02/T_UI_OperationCH_Guide_YOU_Blue.png';
   new Image().src = TW + '2024/02/T_UI_GM_Time_alp.png';
 
   var pickTimer = null;
@@ -501,7 +480,7 @@
   }
   function cursorHtml() {
     var s = GRID[cur.r][cur.c];
-    return YOU_IMG + (s === '?' ? '' : nameHtml(s));
+    return s === '?' ? '<span class="tname">?</span>' : nameHtml(s);
   }
 
   var picking = false, cur = { r: 1, c: 7 }, startT0 = null, startFired = false, pickLast = 0;
