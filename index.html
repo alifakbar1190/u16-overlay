@@ -17,7 +17,7 @@
                 0=A 1=B 2=X 3=Y 4=LB 5=RB 6=LT 7=RT
     jf=10       toleransi just frame dalam milidetik (default 10)
     wgf=0       1 = tampilkan juga notifikasi kalau tombol 2 telat (WGF / Dragunov)
-    hist=1      0 = sembunyikan riwayat 10 input terakhir (notasi Tekken 8)
+    hist=1      0 = sembunyikan riwayat 10 input terakhir (ikon notasi Tekken 8, dimuat dari tekkenwarehouse.com)
 
   Gerakan yang dideteksi:
     EWGF      f,n,d,df:2  (atau f,n,df:2)            -> badai petir
@@ -93,13 +93,11 @@
   /* ---------- Riwayat input (notasi Tekken 8) ---------- */
   #hist { position: absolute; top: 26px; left: 262px; right: 28px; height: 56px; z-index: 5;
           display: flex; justify-content: flex-end; align-items: center; gap: 8px; overflow: hidden; }
-  #hist .c { flex-shrink: 0; height: 50px; padding: 0 13px; border-radius: 10px; box-sizing: border-box;
-             background: rgba(10,12,20,0.72); border: 2px solid rgba(255,255,255,0.14);
-             font: bold 24px/46px Consolas, "Courier New", monospace; color: #e8ecf5; white-space: nowrap;
-             text-shadow: 0 1px 2px #000; }
-  #hist .c .k { color: #ffcc00; }
-  #hist .c.jf { border-color: #5fb8ff; box-shadow: 0 0 12px #3a7bff; }
-  #hist .c.jf .k { color: #9fdcff; }
+  #hist .c { flex-shrink: 0; height: 54px; padding: 0 6px; border-radius: 10px; box-sizing: border-box;
+             display: flex; align-items: center; gap: 2px;
+             background: rgba(10,12,20,0.6); border: 2px solid rgba(255,255,255,0.12); }
+  #hist .c img { height: 42px; width: 42px; display: block; }
+  #hist .c.jf { border-color: #5fb8ff; box-shadow: 0 0 12px #3a7bff, inset 0 0 10px rgba(80,160,255,0.5); }
   #hist .c.new { animation: chipIn 0.18s ease-out; }
   @keyframes chipIn { from { transform: translateY(-10px) scale(1.15); opacity: 0.2; } to { transform: none; opacity: 1; } }
 </style>
@@ -259,49 +257,65 @@
     }
   }
 
-  // ---------- Riwayat input (notasi Tekken 8) ----------
+  // ---------- Riwayat input (ikon notasi Tekken 8) ----------
+  // Ikon dimuat langsung dari tekkenwarehouse.com (aset milik Bandai Namco).
+  //   03-10 panah putih (tap): d/b, d, d/f, b, f, u/b, u, u/f
+  //   11-18 panah hitam (tahan), urutan sama
+  //   20-34 tombol: 19 + bitmask (1=tombol 1, 2=tombol 2, 4=tombol 3, 8=tombol 4)
+  //   35    bintang = netral
+  var ICON_BASE = 'https://tekkenwarehouse.com/wp-content/uploads/2024/02/T_UI_CMD_';
+  function iconUrl(n) { return ICON_BASE + (n < 10 ? '0' : '') + n + '.png'; }
+  var TAP_ICON = { 1: 3, 2: 4, 3: 5, 4: 6, 6: 7, 7: 8, 8: 9, 9: 10 };
+  var NEUTRAL_ICON = 35, HOLD_MS = 200;
   var NOTE_RIGHT = SIDE !== '2';                 // notasi ditulis untuk hadap kanan
-  var DIR_NAME = { 1: 'd/b', 2: 'd', 3: 'd/f', 4: 'b', 5: 'n', 6: 'f', 7: 'u/b', 8: 'u', 9: 'u/f' };
-  var ATK = [[LP, 1], [RP, 2], [LK, 3], [RK, 4]];
-  var MERGE_MS = 34;                             // input dalam ~2 frame digabung jadi satu (d/f+2, 1+2)
+  var ATK = [[LP, 1], [RP, 2], [LK, 4], [RK, 8]];
+  var MERGE_MS = 34;                             // input dalam ~2 frame digabung (d/f+2, 1+2)
   var histEl = document.getElementById('hist');
   if (!SHOW_HIST) histEl.style.display = 'none';
-  var entries = [], noteDir = 5;
+  for (var ic = 3; ic <= 35; ic++) if (ic !== 19) new Image().src = iconUrl(ic);   // preload
+
+  var entries = [], noteDir = 5, dirEntry = null, dirT0 = 0;
 
   function pushEntry(e) { entries.push(e); if (entries.length > 10) entries.shift(); renderHist(true); }
   function noteInput(p, prev, now) {
     var nd = numpad(p, NOTE_RIGHT);
     if (nd !== noteDir) {
-      noteDir = nd;
-      pushEntry({ dir: DIR_NAME[nd], btns: [], t: now, jf: false });
+      noteDir = nd; dirT0 = now;
+      dirEntry = { nd: nd, mask: 0, t: now, hold: false, jf: false };
+      pushEntry(dirEntry);
+    } else if (nd !== 5 && dirEntry && !dirEntry.hold && now - dirT0 >= HOLD_MS) {
+      dirEntry.hold = true;                      // arah ditahan -> panah hitam
+      renderHist(false);
     }
-    var nb = [];
-    ATK.forEach(function (a) { if (p[a[0]] && !prev[a[0]]) nb.push(a[1]); });
-    if (!nb.length) return;
+    var mask = 0;
+    ATK.forEach(function (a) { if (p[a[0]] && !prev[a[0]]) mask |= a[1]; });
+    if (!mask) return;
     var last = entries[entries.length - 1];
-    if (last && now - last.t <= MERGE_MS && last.dir !== 'n' &&
-        (last.btns.length || last.dir === DIR_NAME[nd])) {
-      nb.forEach(function (b) { if (last.btns.indexOf(b) < 0) last.btns.push(b); });
-      last.btns.sort();
-      last.t = now;
+    if (last && now - last.t <= MERGE_MS && last.nd !== 5 && (last.mask || last.nd === nd)) {
+      last.mask |= mask; last.t = now;
       renderHist(false);
     } else {
-      pushEntry({ dir: nd === 5 ? '' : DIR_NAME[nd], btns: nb, t: now, jf: false });
+      var held = nd !== 5 && now - dirT0 >= HOLD_MS;
+      var e = { nd: nd === 5 ? 0 : nd, mask: mask, t: now, hold: held, jf: false };
+      if (nd !== 5) dirEntry = e;
+      pushEntry(e);
     }
   }
   function markJF() {
     for (var i = entries.length - 1; i >= 0; i--) {
-      if (entries[i].btns.indexOf(2) >= 0) { entries[i].jf = true; renderHist(false); return; }
+      if (entries[i].mask & 2) { entries[i].jf = true; renderHist(false); return; }
     }
   }
+  function img(n) { return '<img src="' + iconUrl(n) + '" alt="">'; }
   function renderHist(isNew) {
-    var html = entries.map(function (e, i) {
-      var txt = e.dir;
-      if (e.btns.length) txt += (e.dir ? (e.jf ? ':' : '+') : '') + '<span class="k">' + e.btns.join('+') + '</span>';
+    histEl.innerHTML = entries.map(function (e, i) {
+      var h = '';
+      if (e.nd === 5) h += img(NEUTRAL_ICON);
+      else if (e.nd) h += img(TAP_ICON[e.nd] + (e.hold ? 8 : 0));
+      if (e.mask) h += img(19 + e.mask);
       var cls = 'c' + (e.jf ? ' jf' : '') + (isNew && i === entries.length - 1 ? ' new' : '');
-      return '<div class="' + cls + '">' + txt + '</div>';
+      return '<div class="' + cls + '">' + h + '</div>';
     }).join('');
-    histEl.innerHTML = html;
   }
 
   function tick() {
