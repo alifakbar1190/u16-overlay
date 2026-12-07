@@ -5,7 +5,7 @@
 <title>U16 Overlay + EWGF</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=block">
 <!--
-  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 22.
+  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 23.
 
   Parameter URL (opsional, gabungkan dengan &):
     (ukuran)    overlay otomatis menyesuaikan ukuran Browser Source (rasio 1122:534).
@@ -19,7 +19,7 @@
     jf=15       toleransi just frame df & tombol dalam ms (default 15; 1 frame = 16,7)
     motion=400  batas waktu gerakan f,n,(d),df dalam ms
     cal=1       mode kalibrasi: tampilkan selisih ms tiap percobaan just frame, tandai hasil game
-                (L3/E = keluar JF, R3/W = keluar biasa) lalu dapat rekomendasi jf. "Pakai" menyimpan
+                (RT/E = keluar JF, LT/W = keluar biasa) lalu dapat rekomendasi jf. "Pakai" menyimpan
                 jf di browser ini (dipakai otomatis tanpa jf= di URL).
     seen=8      arah yang ditahan kurang dari ini (ms) dianggap tidak terbaca game
     streak=2000 counter EWGF putus kalau tidak ada EWGF lagi selama ini (ms)
@@ -719,8 +719,8 @@
       if (lpDown) pressLog.push({ t: now, b: LP });
       if (rkDown) pressLog.push({ t: now, b: RK });
       if (pressLog.length > 30) pressLog.splice(0, pressLog.length - 30);
-      if (p[10] && !prevPressed[10]) calMark(true);    // L3 = di game keluar EWGF / blue spark
-      if (p[11] && !prevPressed[11]) calMark(false);   // R3 = di game keluar versi biasa
+      if (p[7] && !prevPressed[7]) calMark(true);      // RT = di game keluar EWGF / blue spark
+      if (p[6] && !prevPressed[6]) calMark(false);     // LT = di game keluar versi biasa (WGF)
     }
 
     facings.forEach(function (fr) {
@@ -1018,7 +1018,7 @@
 
   // ---------- Mode kalibrasi (?cal=1) ----------
   // Tiap percobaan (gerakan benar + tombol dalam 150 ms dari df / tap terakhir) dicatat selisihnya.
-  // Pemain menandai hasil di game: L3 atau E = keluar EWGF/blue spark, R3 atau W = keluar versi biasa.
+  // Pemain menandai hasil di game: RT atau E = keluar EWGF/blue spark, LT atau W = keluar versi biasa.
   // Dari data itu dihitung batas jf yang paling cocok dengan tangan + controller sendiri.
   var CAL = q.get('cal') === '1';
   var pressLog = [], calRecs = [];
@@ -1103,7 +1103,7 @@
       h += '<div class="last"><span class="ms mut">—</span></div><div class="mut">Lakukan EWGF (f,n,d,df+2) di Practice.</div>';
     }
     h += '<div class="help">Setelah tiap input, tandai hasil <b>di game</b>:<br>' +
-         '<b>L3</b> / tombol <b>E</b> = keluar EWGF / blue spark &nbsp;·&nbsp; <b>R3</b> / tombol <b>W</b> = keluar versi biasa</div>';
+         '<b>RT</b> / tombol <b>E</b> = keluar EWGF / blue spark &nbsp;·&nbsp; <b>LT</b> / tombol <b>W</b> = keluar WGF / biasa</div>';
     h += '<div class="btns"><button class="e" data-a="e">EWGF di game</button><button class="w" data-a="w">Biasa di game</button></div>';
     h += '<div class="rec">';
     if (rec.jf === undefined) {
