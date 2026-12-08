@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=block">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@800;900&display=block">
 <!--
-  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 43.
+  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 44.
 
   Parameter URL (opsional, gabungkan dengan &):
     (ukuran)    overlay otomatis menyesuaikan ukuran Browser Source (rasio 1122:534).
@@ -1118,7 +1118,10 @@
     hwoarang: 'snk', panda: 'ttr', lee: 'wlf',
     eddy: '2024/04/dog', lidia: '2024/07/cbr', heihachi: '2024/09/bee', clive: '2024/12/okm', anna: '2025/03/kgr'
   };
+  // Logo nama DLC yang belum ada di situs itu: file PNG transparan di repo ini (name-<slug>.png).
+  var LOCAL_NAME = { 'roger-jr': 1, 'armor-king': 1, 'miary-zo': 1, kunimitsu: 1 };
   function nameUrl(slug) {
+    if (LOCAL_NAME[slug]) return 'name-' + slug + '.png';
     var c = NAME_CODE[slug]; if (!c) return null;
     if (c.indexOf('/') < 0) c = '2024/02/' + c;
     var i = c.lastIndexOf('/');
@@ -1198,6 +1201,7 @@
   }
   var TIME_IMG = '<img class="time" src="' + TW + '2024/02/T_UI_GM_Time_alp.png" alt="">';
   for (var sl in NAME_CODE) new Image().src = nameUrl(sl);   // preload
+  for (var sl2 in LOCAL_NAME) new Image().src = nameUrl(sl2);
   new Image().src = TW + '2024/02/T_UI_GM_Time_alp.png';
 
   var pickTimer = null;
