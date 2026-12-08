@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=block">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@800;900&display=block">
 <!--
-  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 42.
+  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 43.
 
   Parameter URL (opsional, gabungkan dengan &):
     (ukuran)    overlay otomatis menyesuaikan ukuran Browser Source (rasio 1122:534).
@@ -1462,7 +1462,8 @@
   var THEMES = {
     def:  { bolts: [BLUE], flash: ['150,190,255', '230,240,255'], ring: '140,200,255', gIn: '200,235,255', gOut: '60,120,255' },
     heihachi: { bolts: [BLUE, GOLD], flash: ['150,190,255', '255,225,140'], ring: '255,205,80', gIn: '255,240,190', gOut: '60,120,255' },
-    reina: { bolts: [PURPLE], flash: ['190,130,255', '240,220,255'], ring: '200,120,255', gIn: '240,210,255', gOut: '130,40,255' },
+    // Reina: petir ungu + emas bergantian, kilat ungu -> emas, cincin emas, glow tombol emas di dalam / ungu di luar
+    reina: { bolts: [PURPLE, GOLD], flash: ['190,130,255', '255,225,140'], ring: '255,205,80', gIn: '255,240,190', gOut: '130,40,255' },
     'devil-jin': { bolts: [RED], flash: ['255,90,90', '255,215,215'], ring: '255,70,70', gIn: '255,215,215', gOut: '220,0,30' }
   };
   // kazuya & karakter lain = biru (default)
