@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=block">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@800;900&display=block">
 <!--
-  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 41.
+  U16 leverless overlay dengan deteksi EWGF (Electric Wind God Fist). Versi 42.
 
   Parameter URL (opsional, gabungkan dengan &):
     (ukuran)    overlay otomatis menyesuaikan ukuran Browser Source (rasio 1122:534).
@@ -799,6 +799,63 @@
     'bryan': ['Bryan Fury', 'new-gallery/Wide/Bryan-Fury_new.png', 'new-gallery/Foreground/bg-Fury.png'],
     'fahkumram': ['Fahkumram', 'new-gallery/Wide/Fahkumram_new.png', 'new-gallery/Foreground/bg-Jin.png']
   };
+  // Background HD: gambar bg resmi cuma 290x357 (gradien sederhana) -> digambar ulang sebagai gradien CSS
+  // yang tajam di resolusi berapa pun. Warna diambil dari gambar aslinya (atas / tengah / bawah).
+  var BGC = {
+    'armor-king': ['#3d4352', '#1c1f29', '#08090d'], 'eddy': ['#2f8f4a', '#4f7d2a', '#c9a417'],
+    'claudio': ['#61e1d6', '#9ec27b', '#d1a82e'], 'zafina': ['#7e705a', '#3a3538', '#121123'],
+    'paul': ['#6b4141', '#a48479', '#dec7b2'], 'raven': ['#a69856', '#627f79', '#1e669c'],
+    'victor': ['#7f73a3', '#a59eba', '#cbc9d0'], 'reina': ['#764ec9', '#372861', '#121123'],
+    'azucena': ['#d47f3b', '#d95139', '#dd2437'], 'shaheen': ['#366b73', '#8a554f', '#de3e2a'],
+    'law': ['#796a4d', '#a29989', '#cac8c4'], 'leroy': ['#dbb965', '#867242', '#312b1e'],
+    'leo': ['#c5925d', '#8e452d', '#5f0405'], 'lidia': ['#d1697e', '#f48ca1', '#fb93a8'],
+    'miary-zo': ['#38c2b0', '#1f8a8c', '#0f4f6b'], 'kunimitsu': ['#8a2340', '#4a1428', '#14080e'],
+    'heihachi': ['#171412', '#5d040a', '#a85a18'], 'panda': ['#d07679', '#643536', '#240e0e'],
+    'asuka': ['#cf76cf', '#b897df', '#a1b8ee'], 'lee': ['#81d9e8', '#7292b6', '#66578b'],
+    'xiaoyu': ['#cbbcbf', '#ce9a84', '#d07949'], 'jin': ['#4a1515', '#7e1d1d', '#b22525'],
+    'kazuya': ['#1e1643', '#202672', '#2335a2'], 'nina': ['#623b82', '#685062', '#6d6642'],
+    'hwoarang': ['#bea8a0', '#bc785d', '#ba4f25'], 'feng': ['#f5ad2c', '#f95d2c', '#fb2e2c'],
+    'yoshimitsu': ['#c0ddeb', '#53bdee', '#12aaef'], 'clive': ['#2a1410', '#8a2a12', '#e0662a'],
+    'bob': ['#ffd84a', '#f59a2a', '#e04a1a'], 'roger-jr': ['#3f5298', '#6e7a79', '#a6a855'],
+    'anna': ['#5a0a22', '#9a1035', '#d01b45'], 'kuma': ['#d58255', '#a5533b', '#752321'],
+    'lili': ['#fd86a6', '#fc4d5f', '#fc1418'], 'alisa': ['#889ba6', '#aa819d', '#c76b95'],
+    'lars': ['#c7d4bb', '#d1af59', '#d6991e'], 'jun': ['#b0b0bc', '#74747b', '#39383a'],
+    'devil-jin': ['#683656', '#5a3d53', '#4b444f'], 'jack-8': ['#854055', '#5b556f', '#4a4560'],
+    'king': ['#ebaf70', '#f2a3ad', '#fa96ea'], 'steve': ['#a2a5bd', '#bea184', '#da9c4b'],
+    'dragunov': ['#6c8e91', '#525759', '#3c2929'], 'bryan': ['#8f747e', '#ad4349', '#cc1113'],
+    'fahkumram': ['#d9a521', '#6a5a52', '#1d3d8f']
+  };
+  function bgGradient(slug) {
+    var g = BGC[slug]; if (!g) return null;
+    return 'radial-gradient(120% 90% at 50% 38%, rgba(255,255,255,.10), rgba(255,255,255,0) 60%),' +
+           'linear-gradient(176deg, ' + g[0] + ' 0%, ' + g[1] + ' 52%, ' + g[2] + ' 100%)';
+  }
+  // Render karakter HD: sumber resmi maksimal ~854x1005. Diperbesar 2x dengan smoothing kualitas tinggi
+  // lalu dipertajam (unsharp mask) sekali saja di canvas; hasilnya di-cache per karakter.
+  var HD_CACHE = {};
+  function hdRender(url) {
+    if (HD_CACHE[url]) return HD_CACHE[url];
+    var p = fetch(url).then(function (r) { if (!r.ok) throw r.status; return r.blob(); })
+      .then(function (b) { return createImageBitmap(b); })
+      .then(function (bm) {
+        var S = Math.min(2.2, 2200 / bm.height), W = Math.round(bm.width * S), H = Math.round(bm.height * S);
+        var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+        var x = cv.getContext('2d', { willReadFrequently: true });
+        x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+        x.drawImage(bm, 0, 0, W, H);
+        var bl = document.createElement('canvas'); bl.width = W; bl.height = H;
+        var bx = bl.getContext('2d', { willReadFrequently: true });
+        bx.filter = 'blur(' + (1.1 * S).toFixed(2) + 'px)'; bx.drawImage(cv, 0, 0);
+        var A = x.getImageData(0, 0, W, H), B = bx.getImageData(0, 0, W, H).data, d = A.data, AMT = 0.85;
+        for (var i = 0; i < d.length; i += 4) {
+          if (d[i + 3] === 0) continue;
+          d[i] += (d[i] - B[i]) * AMT; d[i + 1] += (d[i + 1] - B[i + 1]) * AMT; d[i + 2] += (d[i + 2] - B[i + 2]) * AMT;
+        }
+        x.putImageData(A, 0, 0);
+        return new Promise(function (res) { cv.toBlob(function (o) { res(o ? URL.createObjectURL(o) : null); }, 'image/png'); });
+      }).catch(function () { delete HD_CACHE[url]; return null; });
+    HD_CACHE[url] = p; return p;
+  }
   // Grid layar Character Select TEKKEN 8 (baris atas ke bawah, kiri ke kanan). '?' = Random (posisi awal).
   var GRID_STD = [
     ['armor-king', 'eddy', 'claudio', 'zafina', 'paul', 'raven', 'victor', 'reina', 'azucena', 'shaheen', 'law', 'leroy', 'leo', 'lidia', 'miary-zo'],
@@ -1010,11 +1067,18 @@
     var oldBg = (announce && q.get('bgfx') !== '0') ? snapBg() : null;
     var c = CHARS[slug], n = DLC_NOTCH[slug];
     // gambar background resmi punya tepi transparan: isi belakangnya dengan salinan yang di-blur
-    var bgUrl = 'url("' + IMG + c[2] + '?twic=v1/resize=1920")';
+    var hd = q.get('hd') !== '0';
+    var bgUrl = (hd && bgGradient(slug)) || 'url("' + IMG + c[2] + '?twic=v1/resize=1920")';
     full.style.background = '#15161a';
     bgBlur.style.backgroundImage = bgUrl; bgImg.style.backgroundImage = bgUrl;
     bgBlur.style.display = bgImg.style.display = 'block';
-    charImg.src = IMG + c[1] + '?twic=v1/resize=-x1600';
+    var src = IMG + c[1];
+    charImg.src = HD_CACHE[src + '#ok'] || (src + '?twic=v1/resize=-x1600');
+    if (hd && !HD_CACHE[src + '#ok']) hdRender(src).then(function (u) {
+      if (!u) return;
+      HD_CACHE[src + '#ok'] = u;
+      if (window.__char === slug) charImg.src = u;   // ganti diam-diam ke versi HD (ukuran/rasio sama)
+    });
     charImg.style.clipPath = n
       ? 'polygon(0 0, ' + n[0] + '% 0, ' + n[0] + '% ' + n[2] + '%, ' + n[1] + '% ' + n[2] + '%, ' + n[1] + '% 0, 100% 0, 100% 100%, 0 100%)'
       : 'none';
